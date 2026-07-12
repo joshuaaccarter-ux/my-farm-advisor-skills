@@ -28,3 +28,6 @@ contextily>=1.6
 requests>=2.31
 beautifulsoup4>=4.12
 python-dotenv>=1.0
+
+# Testing
+pytest>=8.0

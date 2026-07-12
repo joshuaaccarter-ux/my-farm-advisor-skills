@@ -160,3 +160,144 @@ bash -lc 'export DATA_PIPELINE_DATA_ROOT=/absolute/path/to/my-farm-advisor-runti
 
 This ensures every pipeline step (including geopandas/rasterio operations) uses
 the shared environment that lives alongside the replicated scripts.
+
+## Grower Field Weather Dashboard
+
+The data-pipeline can generate a production-quality, fully offline, single-file HTML weather dashboard for any farm that already has field boundaries and per-field weather data.
+
+### What the dashboard produces
+
+- A single self-contained `.html` file with **zero runtime external dependencies**.
+- No CDN references, no API calls, no externally loaded fonts, CSS, or images.
+- Works when opened directly from disk via `file://` without a local web server.
+- An interactive Plotly-based field map with selectable field polygons.
+- Growing Degree Days (GDD) and Rainfall charts synchronized by day-of-year.
+- Multi-select field and year dropdowns with keyboard accessibility.
+- Optional embedded satellite basemap acquired at build time only.
+
+### Full-pipeline versus standalone
+
+**Full pipeline** — add `--generate-dashboard` to `run_farm_pipeline.py` to produce the dashboard as an optional final stage after all other pipeline outputs are complete:
+
+```bash
+cd "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src"
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  scripts/run_farm_pipeline.py \
+  --grower-slug <grower> \
+  --farm-slug <farm> \
+  --farm-name "<name>" \
+  --generate-dashboard
+```
+
+To skip satellite imagery when running inside the pipeline:
+
+```bash
+.../run_farm_pipeline.py ... --generate-dashboard --no-dashboard-basemap
+```
+
+**Standalone** — generate a dashboard directly for an existing farm without rerunning data acquisition, boundary processing, weather retrieval, or other pipeline stages:
+
+```bash
+cd "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/src"
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  scripts/generate_weather_dashboard.py \
+  --farm-dir "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>"
+```
+
+Or via the `farm_dashboard.py` orchestrator:
+
+```bash
+"${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python" \
+  scripts/farm_dashboard.py dashboard generate \
+  --farm-dir "${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/farms/<farm>"
+```
+
+### Required and optional inputs
+
+Required farm-directory structure:
+
+```text
+<farm-dir>/
+├── boundary/
+│   └── field_boundaries.geojson
+├── fields/
+│   └── <field-id>/
+│       ├── field.json
+│       └── weather/
+│           └── daily_weather.csv
+└── derived/
+    └── tables/
+        └── <farm-specific-weather-aggregate>.csv
+```
+
+- `boundary/field_boundaries.geojson` — GeoJSON FeatureCollection with WGS84 polygons and `field_id` properties.
+- `fields/<field-id>/field.json` — optional metadata; `display_name` is used when present.
+- `fields/<field-id>/weather/daily_weather.csv` — daily weather with `date`, `T2M_MIN`, `T2M_MAX`, `PRECTOTCORR`. Header-only or missing files are tolerated; the field is labeled `(no data)`.
+
+### CLI options
+
+```bash
+# Explicit farm directory
+python scripts/generate_weather_dashboard.py --farm-dir <path>
+
+# Discover a single farm under a growers root
+python scripts/generate_weather_dashboard.py --growers-dir <path>
+
+# Auto-discover from DATA_PIPELINE_DATA_ROOT or home directory
+python scripts/generate_weather_dashboard.py
+
+# Custom output path
+python scripts/generate_weather_dashboard.py --farm-dir <path> --output <path>
+
+# Skip satellite basemap (offline-friendly)
+python scripts/generate_weather_dashboard.py --farm-dir <path> --no-basemap
+```
+
+### Runtime discovery behavior
+
+The standalone command resolves the farm directory in this order:
+
+1. `--farm-dir` (explicit)
+2. `--growers-dir` (single valid farm under the directory)
+3. `DATA_PIPELINE_DATA_ROOT` environment variable
+4. Auto-discovery beneath the user's home directory
+
+Auto-discovery searches for directories matching `**/growers/<grower>/farms/<farm>/` that contain both `boundary/field_boundaries.geojson` and `fields/`. If exactly one valid farm is found, it is used automatically. If multiple are found, the command fails with a clear error listing candidate paths.
+
+### Weather calculations
+
+For each field-year with usable data:
+
+- **Last frost date** — latest day before July 1 where `T2M_MIN <= 0.0`. If none, January 1 is used.
+- **Daily GDD** — `max((T2M_MAX + T2M_MIN) / 2 - 10.0, 0)`
+- **Cumulative GDD** — running total from the last frost date.
+- **Daily rainfall** — `PRECTOTCORR * 0.0393701` (mm to inches).
+- **Cumulative rainfall** — running total from the last frost date.
+
+Missing daily observations are skipped; cumulative totals span only valid observations.
+
+### Offline / runtime dependency guarantee
+
+The generated HTML contains:
+
+- A vendored, pinned Plotly.js bundle inlined as a `<script>` block.
+- All farm, field, and weather data serialized as a JavaScript constant.
+- An optional satellite basemap inlined as a base64-encoded PNG.
+- All CSS embedded in the HTML `<head>`.
+
+No network requests occur when the file is opened.
+
+### Build-time satellite imagery
+
+By default, the generator fetches Esri World Imagery tiles at build time, stitches them with Pillow, crops to the farm extent, and inlines the result. Use `--no-basemap` to skip this and produce a neutral gray background with a non-alarming note. If tile downloads fail, the generator falls back automatically to the neutral background.
+
+### Troubleshooting
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| No farm found | Farm directory missing required files | Verify `boundary/field_boundaries.geojson` and `fields/` exist |
+| More than one farm found | Ambiguous auto-discovery | Use `--farm-dir` or `--growers-dir` |
+| Missing GeoJSON | Boundary file absent or misnamed | Check `boundary/field_boundaries.geojson` |
+| Empty weather data | Header-only CSV or missing columns | Ensure CSV has `date,T2M_MIN,T2M_MAX,PRECTOTCORR` |
+| Tile download failure | Network or Esri service issue | Retry or use `--no-basemap` |
+| Missing Plotly bundle | Build-time network unavailable | Ensure first run has network; bundle is cached under `shared/reference/` |

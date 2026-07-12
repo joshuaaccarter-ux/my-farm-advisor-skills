@@ -533,6 +533,22 @@ def refresh_command(args: argparse.Namespace) -> None:
     )
 
 
+def dashboard_command(args: argparse.Namespace) -> None:
+    cmd = [
+        sys.executable,
+        str(SCRIPTS_ROOT / "generate_weather_dashboard.py"),
+    ]
+    if args.farm_dir:
+        cmd.extend(["--farm-dir", args.farm_dir])
+    if args.growers_dir:
+        cmd.extend(["--growers-dir", args.growers_dir])
+    if args.output:
+        cmd.extend(["--output", args.output])
+    if args.no_basemap:
+        cmd.append("--no-basemap")
+    _run(cmd)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Create or refresh farm intelligence dashboards"
@@ -595,6 +611,35 @@ def build_parser() -> argparse.ArgumentParser:
     refresh.add_argument("--farm-slug", default=None)
     refresh.add_argument("--force", action="store_true")
     refresh.set_defaults(handler=refresh_command)
+
+    dashboard = sub.add_parser("dashboard", help="Generate offline weather dashboard")
+    dashboard.add_argument(
+        "subcommand",
+        choices=["generate"],
+        default="generate",
+        nargs="?",
+    )
+    dashboard.add_argument(
+        "--farm-dir",
+        default=None,
+        help="Path to a farm output directory",
+    )
+    dashboard.add_argument(
+        "--growers-dir",
+        default=None,
+        help="Path to growers root directory",
+    )
+    dashboard.add_argument(
+        "--output",
+        default=None,
+        help="Explicit output HTML path",
+    )
+    dashboard.add_argument(
+        "--no-basemap",
+        action="store_true",
+        help="Skip satellite basemap acquisition",
+    )
+    dashboard.set_defaults(handler=dashboard_command)
 
     return parser
 

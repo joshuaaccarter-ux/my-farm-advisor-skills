@@ -208,6 +208,16 @@ def main() -> None:
         action="store_true",
         help="Create and verify canonical data tree, then exit",
     )
+    parser.add_argument(
+        "--generate-dashboard",
+        action="store_true",
+        help="Generate an offline weather dashboard after pipeline completion",
+    )
+    parser.add_argument(
+        "--no-dashboard-basemap",
+        action="store_true",
+        help="Skip satellite basemap when generating dashboard",
+    )
     args = parser.parse_args()
     if args.weather_start_year > args.weather_end_year:
         print("ERROR: --weather-start-year must be <= --weather-end-year")
@@ -337,6 +347,32 @@ def main() -> None:
             output = farm_report_asset_path(args.grower_slug, args.farm_slug, extension)
             if output.exists():
                 print(f"    {_runtime_relative(output)}")
+
+        if args.generate_dashboard:
+            print()
+            print("[Weather Dashboard]")
+            dashboard_script = "generate_weather_dashboard.py"
+            cmd = [
+                sys.executable,
+                str(_SCRIPTS / dashboard_script),
+                "--farm-dir",
+                str(farm_dir(args.grower_slug, args.farm_slug)),
+            ]
+            if args.no_dashboard_basemap:
+                cmd.append("--no-basemap")
+            env = os.environ.copy()
+            env.update(extra_env)
+            result = subprocess.run(cmd, cwd=str(_RUNTIME_BASE), capture_output=False, env=env)
+            step_results.append(
+                {
+                    "step": dashboard_script,
+                    "status": "ok" if result.returncode == 0 else "failed",
+                }
+            )
+            if result.returncode == 0:
+                print("  Dashboard generated successfully.")
+            else:
+                print("  Dashboard generation failed.")
     print("=" * 60)
     print()
 
