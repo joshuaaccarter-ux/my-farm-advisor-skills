@@ -301,3 +301,78 @@ By default, the generator fetches Esri World Imagery tiles at build time, stitch
 | Empty weather data | Header-only CSV or missing columns | Ensure CSV has `date,T2M_MIN,T2M_MAX,PRECTOTCORR` |
 | Tile download failure | Network or Esri service issue | Retry or use `--no-basemap` |
 | Missing Plotly bundle | Build-time network unavailable | Ensure first run has network; bundle is cached under `shared/reference/` |
+
+## Assignment 3 — Field-Season Weather & NDVI Storylines
+
+### Skill name
+`field-season-storyline` (`src/scripts/reporting/field_season_storyline.py`)
+
+### Selected field / years / CDL crop
+- **Field:** `osm-1207048669`
+- **Grower / Farm:** `illinois-grower` / `illinois-grower-farm`
+- **Years:** 2021, 2022, 2023, 2024, 2025
+- **CDL crops:**
+  - 2021 — Soybeans
+  - 2022 — Corn
+  - 2023 — Soybeans
+  - 2024 — Corn
+  - 2025 — Soybeans
+
+### Input files used
+- `growers/illinois-grower/farms/illinois-grower-farm/fields/osm-1207048669/satellite/sentinel/manifest.json` — Sentinel scene inventory and NDVI `.tif` paths
+- `growers/illinois-grower/farms/illinois-grower-farm/fields/osm-1207048669/weather/daily_weather.csv` — daily NASA POWER weather (`date`, `T2M_MIN`, `T2M_MAX`, `PRECTOTCORR`)
+- `growers/illinois-grower/farms/illinois-grower-farm/derived/tables/illinois_grower_<year>_cdl.csv` — CDL dominant crop per field-year
+- `growers/illinois-grower/farms/illinois-grower-farm/fields/osm-1207048669/boundary/field_boundary.geojson` — field polygon for raster masking
+
+### Weather metrics calculated
+- **Daily precipitation** — `PRECTOTCORR` (mm)
+- **Temperature max / min** — `T2M_MAX`, `T2M_MIN` (°C)
+- **Temp-extreme flags** — days with `TMAX ≥ 32°C` (heat-stress marker) and days with `TMAX ≤ 10°C`
+- **Cumulative GDD** — daily `max((TMAX + TMIN)/2 − base_temp, 0)` summed from DOY 60; base temp looked up by CDL crop (10°C for Corn / Soybeans)
+
+### Event detection thresholds
+| Event | Threshold |
+|---|---|
+| Heavy rain | ≥ 25 mm in one day |
+| Heat run | ≥ 3 consecutive days with `TMAX ≥ 32°C` |
+| Cool period | ≥ 3 consecutive days with `TMAX ≤ 10°C` |
+| NDVI dip / surge | `|ΔNDVI| ≥ 0.15` between consecutive scenes |
+
+### Image output paths
+Relative to `data-pipeline/` checkout:
+
+```text
+outputs/assignment-3/osm-1207048669_2021_storyline.png
+outputs/assignment-3/osm-1207048669_2022_storyline.png
+outputs/assignment-3/osm-1207048669_2023_storyline.png
+outputs/assignment-3/osm-1207048669_2024_storyline.png
+outputs/assignment-3/osm-1207048669_2025_storyline.png
+```
+
+Machine-readable event summaries (JSON) are saved next to each image:
+
+```text
+outputs/assignment-3/osm-1207048669_2021_events.json
+outputs/assignment-3/osm-1207048669_2022_events.json
+...
+```
+
+### Exact rerun command
+```bash
+export DATA_PIPELINE_DATA_ROOT=/home/coder/my-farm-advisor-runtime
+cd my-farm-advisor/data-pipeline
+PYTHONPATH="${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/lib/python3.12/site-packages:${PYTHONPATH}" \
+  python3 src/scripts/reporting/field_season_storyline.py \
+    --grower-slug illinois-grower \
+    --farm-slug illinois-grower-farm \
+    --field-id osm-1207048669 \
+    --year 2021 \
+    --output-dir outputs/assignment-3
+```
+Repeat with `--year 2022`, `2023`, `2024`, `2025` to regenerate all figures.
+
+### Known data limitations
+- **Missing November 2021 Sentinel scenes:** the 2021 manifest lists no scenes in November. This gap is outside the Illinois growing season (harvest is typically October) and has no impact on the NDVI storyline.
+- **CDL crop assignment resolution:** the dominant crop is determined by the highest pixel count (or percent) in the farm-level CDL CSV. Mixed pixels (e.g., field edges) are not modeled separately.
+- **GDD start date:** cumulative GDD is computed from DOY 60 (≈ March 1) rather than from planting date or last frost, because planting dates are not available in the pipeline. This is noted in each figure title.
+- **Missing / sparse weather:** the selected field has complete 365-day weather for all five years. The script explicitly checks for missing daily rows and prints a note if any are found.

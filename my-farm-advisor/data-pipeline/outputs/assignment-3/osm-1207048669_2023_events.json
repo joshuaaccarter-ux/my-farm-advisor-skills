@@ -1,0 +1,205 @@
+{
+  "field_id": "osm-1207048669",
+  "grower_slug": "illinois-grower",
+  "farm_slug": "illinois-grower-farm",
+  "year": 2023,
+  "crop_name": "Soybeans",
+  "base_temp_c": 10.0,
+  "scene_count": 9,
+  "weather_days": 365,
+  "missing_weather_days": 0,
+  "events": [
+    {
+      "type": "heavy_rain",
+      "doy": 53,
+      "date": "2023-02-22",
+      "value": 40.849976,
+      "panel": "precipitation",
+      "label": "Heavy rain: 40.8 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 127,
+      "date": "2023-05-07",
+      "value": 26.200012,
+      "panel": "precipitation",
+      "label": "Heavy rain: 26.2 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 180,
+      "date": "2023-06-29",
+      "value": 26.51001,
+      "panel": "precipitation",
+      "label": "Heavy rain: 26.5 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 217,
+      "date": "2023-08-05",
+      "value": 54.580017,
+      "panel": "precipitation",
+      "label": "Heavy rain: 54.6 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 264,
+      "date": "2023-09-21",
+      "value": 44.97998,
+      "panel": "precipitation",
+      "label": "Heavy rain: 45.0 mm"
+    },
+    {
+      "type": "heat_run",
+      "doy": 204,
+      "date": "2023-07-23",
+      "length": 7,
+      "panel": "temperature",
+      "label": "Heat run: 7 days \u226532.0\u00b0C (DOY 204-210)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 232,
+      "date": "2023-08-20",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Heat run: 6 days \u226532.0\u00b0C (DOY 232-237)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 4,
+      "date": "2023-01-04",
+      "length": 12,
+      "panel": "temperature",
+      "label": "Cool period: 12 days \u226410.0\u00b0C (DOY 4-15)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 17,
+      "date": "2023-01-17",
+      "length": 23,
+      "panel": "temperature",
+      "label": "Cool period: 23 days \u226410.0\u00b0C (DOY 17-39)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 47,
+      "date": "2023-02-16",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 47-49)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 54,
+      "date": "2023-02-23",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 54-56)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 61,
+      "date": "2023-03-02",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 61-63)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 66,
+      "date": "2023-03-07",
+      "length": 8,
+      "panel": "temperature",
+      "label": "Cool period: 8 days \u226410.0\u00b0C (DOY 66-73)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 76,
+      "date": "2023-03-17",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 76-78)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 302,
+      "date": "2023-10-29",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 302-305)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 324,
+      "date": "2023-11-20",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 324-326)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 328,
+      "date": "2023-11-24",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Cool period: 6 days \u226410.0\u00b0C (DOY 328-333)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 335,
+      "date": "2023-12-01",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Cool period: 6 days \u226410.0\u00b0C (DOY 335-340)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 344,
+      "date": "2023-12-10",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 344-347)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 350,
+      "date": "2023-12-16",
+      "length": 5,
+      "panel": "temperature",
+      "label": "Cool period: 5 days \u226410.0\u00b0C (DOY 350-354)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 360,
+      "date": "2023-12-26",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Cool period: 6 days \u226410.0\u00b0C (DOY 360-365)"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 168,
+      "date": "2023-06-17",
+      "delta": 0.207,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.21 NDVI"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 208,
+      "date": "2023-07-27",
+      "delta": 0.316,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.32 NDVI"
+    },
+    {
+      "type": "ndvi_dip",
+      "doy": 275,
+      "date": "2023-10-02",
+      "delta": -0.442,
+      "panel": "ndvi",
+      "label": "Dip: \u0394-0.44 NDVI"
+    }
+  ]
+}

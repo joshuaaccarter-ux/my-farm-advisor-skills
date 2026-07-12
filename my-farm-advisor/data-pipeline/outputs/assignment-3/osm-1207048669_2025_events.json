@@ -1,0 +1,149 @@
+{
+  "field_id": "osm-1207048669",
+  "grower_slug": "illinois-grower",
+  "farm_slug": "illinois-grower-farm",
+  "year": 2025,
+  "crop_name": "Soybeans",
+  "base_temp_c": 10.0,
+  "scene_count": 9,
+  "weather_days": 365,
+  "missing_weather_days": 0,
+  "events": [
+    {
+      "type": "heavy_rain",
+      "doy": 63,
+      "date": "2025-03-04",
+      "value": 33.72998,
+      "panel": "precipitation",
+      "label": "Heavy rain: 33.7 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 92,
+      "date": "2025-04-02",
+      "value": 29.580017,
+      "panel": "precipitation",
+      "label": "Heavy rain: 29.6 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 155,
+      "date": "2025-06-04",
+      "value": 62.630005,
+      "panel": "precipitation",
+      "label": "Heavy rain: 62.6 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 201,
+      "date": "2025-07-20",
+      "value": 32.75,
+      "panel": "precipitation",
+      "label": "Heavy rain: 32.8 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 291,
+      "date": "2025-10-18",
+      "value": 25.049988,
+      "panel": "precipitation",
+      "label": "Heavy rain: 25.0 mm"
+    },
+    {
+      "type": "heat_run",
+      "doy": 172,
+      "date": "2025-06-21",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Heat run: 6 days \u226532.0\u00b0C (DOY 172-177)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 184,
+      "date": "2025-07-03",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 184-186)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 219,
+      "date": "2025-08-07",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 219-221)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 227,
+      "date": "2025-08-15",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Heat run: 4 days \u226532.0\u00b0C (DOY 227-230)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 255,
+      "date": "2025-09-12",
+      "length": 7,
+      "panel": "temperature",
+      "label": "Heat run: 7 days \u226532.0\u00b0C (DOY 255-261)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 1,
+      "date": "2025-01-01",
+      "length": 32,
+      "panel": "temperature",
+      "label": "Cool period: 32 days \u226410.0\u00b0C (DOY 1-32)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 35,
+      "date": "2025-02-04",
+      "length": 20,
+      "panel": "temperature",
+      "label": "Cool period: 20 days \u226410.0\u00b0C (DOY 35-54)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 313,
+      "date": "2025-11-09",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 313-315)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 330,
+      "date": "2025-11-26",
+      "length": 30,
+      "panel": "temperature",
+      "label": "Cool period: 30 days \u226410.0\u00b0C (DOY 330-359)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 363,
+      "date": "2025-12-29",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 363-365)"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 184,
+      "date": "2025-07-03",
+      "delta": 0.437,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.44 NDVI"
+    },
+    {
+      "type": "ndvi_dip",
+      "doy": 269,
+      "date": "2025-09-26",
+      "delta": -0.521,
+      "panel": "ndvi",
+      "label": "Dip: \u0394-0.52 NDVI"
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "field_id": "osm-1207048669",
+  "grower_slug": "illinois-grower",
+  "farm_slug": "illinois-grower-farm",
+  "year": 2024,
+  "crop_name": "Corn",
+  "base_temp_c": 10.0,
+  "scene_count": 9,
+  "weather_days": 366,
+  "missing_weather_days": 0,
+  "events": [
+    {
+      "type": "heavy_rain",
+      "doy": 191,
+      "date": "2024-07-09",
+      "value": 32.880005,
+      "panel": "precipitation",
+      "label": "Heavy rain: 32.9 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 309,
+      "date": "2024-11-04",
+      "value": 49.210022,
+      "panel": "precipitation",
+      "label": "Heavy rain: 49.2 mm"
+    },
+    {
+      "type": "heat_run",
+      "doy": 172,
+      "date": "2024-06-20",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 172-174)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 216,
+      "date": "2024-08-03",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 216-218)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 237,
+      "date": "2024-08-24",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Heat run: 4 days \u226532.0\u00b0C (DOY 237-240)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 258,
+      "date": "2024-09-14",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 258-260)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 263,
+      "date": "2024-09-19",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 263-265)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 1,
+      "date": "2024-01-01",
+      "length": 31,
+      "panel": "temperature",
+      "label": "Cool period: 31 days \u226410.0\u00b0C (DOY 1-31)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 41,
+      "date": "2024-02-10",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 41-44)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 46,
+      "date": "2024-02-15",
+      "length": 5,
+      "panel": "temperature",
+      "label": "Cool period: 5 days \u226410.0\u00b0C (DOY 46-50)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 59,
+      "date": "2024-02-28",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 59-61)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 326,
+      "date": "2024-11-21",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 326-328)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 331,
+      "date": "2024-11-26",
+      "length": 12,
+      "panel": "temperature",
+      "label": "Cool period: 12 days \u226410.0\u00b0C (DOY 331-342)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 345,
+      "date": "2024-12-10",
+      "length": 17,
+      "panel": "temperature",
+      "label": "Cool period: 17 days \u226410.0\u00b0C (DOY 345-361)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 364,
+      "date": "2024-12-29",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 364-366)"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 148,
+      "date": "2024-05-27",
+      "delta": 0.176,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.18 NDVI"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 163,
+      "date": "2024-06-11",
+      "delta": 0.204,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.20 NDVI"
+    },
+    {
+      "type": "ndvi_dip",
+      "doy": 253,
+      "date": "2024-09-09",
+      "delta": -0.349,
+      "panel": "ndvi",
+      "label": "Dip: \u0394-0.35 NDVI"
+    }
+  ]
+}

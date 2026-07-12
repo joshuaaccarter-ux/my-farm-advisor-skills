@@ -1,0 +1,189 @@
+{
+  "field_id": "osm-1207048669",
+  "grower_slug": "illinois-grower",
+  "farm_slug": "illinois-grower-farm",
+  "year": 2022,
+  "crop_name": "Corn",
+  "base_temp_c": 10.0,
+  "scene_count": 9,
+  "weather_days": 365,
+  "missing_weather_days": 0,
+  "events": [
+    {
+      "type": "heavy_rain",
+      "doy": 89,
+      "date": "2022-03-30",
+      "value": 37.400024,
+      "panel": "precipitation",
+      "label": "Heavy rain: 37.4 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 189,
+      "date": "2022-07-08",
+      "value": 27.070007,
+      "panel": "precipitation",
+      "label": "Heavy rain: 27.1 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 232,
+      "date": "2022-08-20",
+      "value": 32.099976,
+      "panel": "precipitation",
+      "label": "Heavy rain: 32.1 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 262,
+      "date": "2022-09-19",
+      "value": 25.450012,
+      "panel": "precipitation",
+      "label": "Heavy rain: 25.5 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 298,
+      "date": "2022-10-25",
+      "value": 37.820007,
+      "panel": "precipitation",
+      "label": "Heavy rain: 37.8 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 331,
+      "date": "2022-11-27",
+      "value": 26.820007,
+      "panel": "precipitation",
+      "label": "Heavy rain: 26.8 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 348,
+      "date": "2022-12-14",
+      "value": 31.460022,
+      "panel": "precipitation",
+      "label": "Heavy rain: 31.5 mm"
+    },
+    {
+      "type": "heat_run",
+      "doy": 165,
+      "date": "2022-06-14",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 165-167)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 201,
+      "date": "2022-07-20",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Heat run: 4 days \u226532.0\u00b0C (DOY 201-204)"
+    },
+    {
+      "type": "heat_run",
+      "doy": 217,
+      "date": "2022-08-05",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Heat run: 3 days \u226532.0\u00b0C (DOY 217-219)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 1,
+      "date": "2022-01-01",
+      "length": 46,
+      "panel": "temperature",
+      "label": "Cool period: 46 days \u226410.0\u00b0C (DOY 1-46)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 48,
+      "date": "2022-02-17",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 48-51)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 54,
+      "date": "2022-02-23",
+      "length": 5,
+      "panel": "temperature",
+      "label": "Cool period: 5 days \u226410.0\u00b0C (DOY 54-58)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 66,
+      "date": "2022-03-07",
+      "length": 6,
+      "panel": "temperature",
+      "label": "Cool period: 6 days \u226410.0\u00b0C (DOY 66-71)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 85,
+      "date": "2022-03-26",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 85-88)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 90,
+      "date": "2022-03-31",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 90-92)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 290,
+      "date": "2022-10-17",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 290-292)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 315,
+      "date": "2022-11-11",
+      "length": 12,
+      "panel": "temperature",
+      "label": "Cool period: 12 days \u226410.0\u00b0C (DOY 315-326)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 334,
+      "date": "2022-11-30",
+      "length": 14,
+      "panel": "temperature",
+      "label": "Cool period: 14 days \u226410.0\u00b0C (DOY 334-347)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 349,
+      "date": "2022-12-15",
+      "length": 14,
+      "panel": "temperature",
+      "label": "Cool period: 14 days \u226410.0\u00b0C (DOY 349-362)"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 180,
+      "date": "2022-06-29",
+      "delta": 0.433,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.43 NDVI"
+    },
+    {
+      "type": "ndvi_dip",
+      "doy": 273,
+      "date": "2022-09-30",
+      "delta": -0.36,
+      "panel": "ndvi",
+      "label": "Dip: \u0394-0.36 NDVI"
+    }
+  ]
+}

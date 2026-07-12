@@ -1,0 +1,157 @@
+{
+  "field_id": "osm-1207048669",
+  "grower_slug": "illinois-grower",
+  "farm_slug": "illinois-grower-farm",
+  "year": 2021,
+  "crop_name": "Soybeans",
+  "base_temp_c": 10.0,
+  "scene_count": 8,
+  "weather_days": 365,
+  "missing_weather_days": 0,
+  "events": [
+    {
+      "type": "heavy_rain",
+      "doy": 77,
+      "date": "2021-03-18",
+      "value": 28.169983,
+      "panel": "precipitation",
+      "label": "Heavy rain: 28.2 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 118,
+      "date": "2021-04-28",
+      "value": 33.98999,
+      "panel": "precipitation",
+      "label": "Heavy rain: 34.0 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 129,
+      "date": "2021-05-09",
+      "value": 25.710022,
+      "panel": "precipitation",
+      "label": "Heavy rain: 25.7 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 176,
+      "date": "2021-06-25",
+      "value": 46.099976,
+      "panel": "precipitation",
+      "label": "Heavy rain: 46.1 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 177,
+      "date": "2021-06-26",
+      "value": 25.900024,
+      "panel": "precipitation",
+      "label": "Heavy rain: 25.9 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 284,
+      "date": "2021-10-11",
+      "value": 25.48999,
+      "panel": "precipitation",
+      "label": "Heavy rain: 25.5 mm"
+    },
+    {
+      "type": "heavy_rain",
+      "doy": 297,
+      "date": "2021-10-24",
+      "value": 70.48999,
+      "panel": "precipitation",
+      "label": "Heavy rain: 70.5 mm"
+    },
+    {
+      "type": "cool_period",
+      "doy": 1,
+      "date": "2021-01-01",
+      "length": 53,
+      "panel": "temperature",
+      "label": "Cool period: 53 days \u226410.0\u00b0C (DOY 1-53)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 74,
+      "date": "2021-03-15",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 74-77)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 305,
+      "date": "2021-11-01",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 305-307)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 316,
+      "date": "2021-11-12",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 316-319)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 329,
+      "date": "2021-11-25",
+      "length": 5,
+      "panel": "temperature",
+      "label": "Cool period: 5 days \u226410.0\u00b0C (DOY 329-333)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 340,
+      "date": "2021-12-06",
+      "length": 4,
+      "panel": "temperature",
+      "label": "Cool period: 4 days \u226410.0\u00b0C (DOY 340-343)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 351,
+      "date": "2021-12-17",
+      "length": 7,
+      "panel": "temperature",
+      "label": "Cool period: 7 days \u226410.0\u00b0C (DOY 351-357)"
+    },
+    {
+      "type": "cool_period",
+      "doy": 362,
+      "date": "2021-12-28",
+      "length": 3,
+      "panel": "temperature",
+      "label": "Cool period: 3 days \u226410.0\u00b0C (DOY 362-364)"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 168,
+      "date": "2021-06-17",
+      "delta": 0.191,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.19 NDVI"
+    },
+    {
+      "type": "ndvi_surge",
+      "doy": 208,
+      "date": "2021-07-27",
+      "delta": 0.507,
+      "panel": "ndvi",
+      "label": "Surge: \u0394+0.51 NDVI"
+    },
+    {
+      "type": "ndvi_dip",
+      "doy": 285,
+      "date": "2021-10-12",
+      "delta": -0.557,
+      "panel": "ndvi",
+      "label": "Dip: \u0394-0.56 NDVI"
+    }
+  ]
+}
