@@ -52,6 +52,15 @@ GDD_BASE_F = 50.0
 PRECIP_TARGET_IN = 20.0
 HEAT_SCALE_DAYS = 60.0  # global linear scale denominator
 
+# Path to locally installed Plotly for offline embedding
+_PLOTLY_JS_PATH = Path(os.environ.get("DATA_PIPELINE_DATA_ROOT", "/home/coder/my-farm-advisor-runtime")) / "data-pipeline" / ".venv" / "lib" / "python3.12" / "site-packages" / "plotly" / "package_data" / "plotly.min.js"
+
+def _get_plotly_js() -> str:
+    if _PLOTLY_JS_PATH.exists():
+        return _PLOTLY_JS_PATH.read_text(encoding="utf-8")
+    logger.warning("plotly.min.js not found at %s; falling back to CDN placeholder (broken offline).", _PLOTLY_JS_PATH)
+    return ""
+
 DRAINAGE_SCORES: dict[str, int] = {
     "Well drained": 30,
     "Moderately well drained": 22,
@@ -332,9 +341,9 @@ def _build_map_figure(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
             acres = round(float(row["acreage"]), 1) if pd.notna(row["acreage"]) else "N/A"
             crop = str(row["dominant_crop"])
             traces.append({
-                "type": "scattermapbox",
-                "lat": lats,
-                "lon": lons,
+                "type": "scatter",
+                "x": lons,
+                "y": lats,
                 "mode": "lines",
                 "fill": "toself",
                 "fillcolor": _fis_color(fis),
@@ -346,25 +355,66 @@ def _build_map_figure(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
             })
     if not traces or not all_lats:
         return {}
+
     # Auto-fit bounds with 15% padding
     pad = 0.15
-    lat_range = max(all_lats) - min(all_lats)
-    lon_range = max(all_lons) - min(all_lons)
-    center_lat = (max(all_lats) + min(all_lats)) / 2
-    center_lon = (max(all_lons) + min(all_lons)) / 2
-    # Compute zoom roughly based on range
-    max_range = max(lat_range, lon_range)
-    zoom = 12 if max_range == 0 else int(14 - math.log2(max_range * (1 + pad) / 0.01))
-    zoom = max(4, min(zoom, 18))
+    min_lat, max_lat = min(all_lats), max(all_lats)
+    min_lon, max_lon = min(all_lons), max(all_lons)
+    lat_range = max_lat - min_lat
+    lon_range = max_lon - min_lon
+    center_lat = (min_lat + max_lat) / 2
+    lat_pad = lat_range * pad if lat_range > 0 else 0.01
+    lon_pad = lon_range * pad if lon_range > 0 else 0.01
+    x0, x1 = min_lon - lon_pad, max_lon + lon_pad
+    y0, y1 = min_lat - lat_pad, max_lat + lat_pad
+
+    # Add a light background frame / spatial context
+    traces.insert(0, {
+        "type": "scatter",
+        "x": [x0, x1, x1, x0, x0],
+        "y": [y0, y0, y1, y1, y0],
+        "mode": "lines",
+        "fill": "toself",
+        "fillcolor": "rgba(240,240,240,0.5)",
+        "line": {"width": 0},
+        "hoverinfo": "skip",
+        "showlegend": False,
+    })
+
+    # Dummy marker trace for fixed 0–100 FIS colorbar
+    traces.append({
+        "type": "scatter",
+        "x": [center_lat],
+        "y": [center_lat],
+        "mode": "markers",
+        "marker": {
+            "color": [0, 100],
+            "colorscale": [[0.0, "#d73027"], [0.2, "#fc8d59"], [0.4, "#fee08b"], [0.6, "#d9ef8b"], [0.8, "#91cf60"], [1.0, "#1a9850"]],
+            "showscale": True,
+            "colorbar": {"title": "FIS", "x": 1.02, "thickness": 12, "tickvals": [0, 20, 40, 60, 80, 100]},
+            "opacity": 0,
+        },
+        "hoverinfo": "skip",
+        "showlegend": False,
+    })
 
     layout = {
         "title": {"text": "Field Boundaries colored by Field Intelligence Score"},
-        "mapbox": {
-            "style": "open-street-map",
-            "center": {"lat": center_lat, "lon": center_lon},
-            "zoom": zoom,
+        "xaxis": {
+            "title": "Longitude",
+            "range": [x0, x1],
+            "scaleanchor": "y",
+            "scaleratio": math.cos(math.radians(center_lat)) if abs(center_lat) < 89 else 1.0,
+            "gridcolor": THEME["grid_color"],
+            "linecolor": THEME["grid_color"],
         },
-        "margin": {"r": 0, "t": 40, "l": 0, "b": 0},
+        "yaxis": {
+            "title": "Latitude",
+            "range": [y0, y1],
+            "gridcolor": THEME["grid_color"],
+            "linecolor": THEME["grid_color"],
+        },
+        "margin": {"r": 60, "t": 40, "l": 60, "b": 40},
         "showlegend": False,
     }
     return _apply_theme({"data": traces, "layout": layout})
@@ -684,7 +734,7 @@ def generate_dashboard_html(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{grower_slug.replace('-', ' ').title()} — Row Crop Intelligence Dashboard</title>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>{_get_plotly_js()}</script>
 <style>
 :root {{
   --ag-green: #1E3D2B;
@@ -738,11 +788,11 @@ table.component-table td.mono {{ font-family:monospace; font-size:10px; color:va
 </header>
 
 <div class="kpi-row">
+  {_kpi("Avg FIS", f"{avg_fis:.0f}")}
   {_kpi("Total Fields", str(total_fields))}
   {_kpi("Total Acreage", f"{total_acres:.1f} ac")}
   {_kpi("Avg NDVI (2025)", f"{avg_ndvi:.3f}")}
   {_kpi("Season Rainfall", f"{total_rainfall:.1f} in")}
-  {_kpi("Avg FIS", f"{avg_fis:.0f}")}
 </div>
 
 {_sec("Overview", _n(narrative_intro))}

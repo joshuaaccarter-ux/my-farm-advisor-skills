@@ -29,13 +29,13 @@ setting dominant crop to "Unknown".
 
 ## 3. Dashboard Explanation
 
-The dashboard is a single-page HTML file powered by Plotly (CDN). It contains:
+The dashboard is a single-page **offline** HTML file. Plotly.js is embedded fully inline (~4.7 MB) so the file renders with Wi-Fi off. No external network requests are made.
 
 - **Header:** Grower name, county/state, generation timestamp, and one-line purpose.
-- **KPI Row:** Total fields, total acreage, average NDVI, total season rainfall, average FIS.
-- **Exploratory Charts:** Horizontal bar ranking by FIS; grouped bar for pH and OM; scatter of NDVI vs precipitation.
-- **Geospatial Map:** `scattermapbox` with OpenStreetMap basemap. Boundary polygons are filled and colored by FIS. Hover shows field stats. CRS caption: WGS 84 (EPSG:4326).
-- **Weather/Climate:** Daily precipitation bars, TMAX/TMIN lines, and cumulative GDD curve. GDD base temperature is explicitly stated as 10°C (50°F).
+- **KPI Row:** Average FIS (first), total fields, total acreage, average NDVI, total season rainfall.
+- **Exploratory Charts:** Horizontal bar ranking by FIS; grouped bar for pH and OM; scatter of NDVI vs soil organic matter.
+- **Geospatial Map:** Tile-free polygon traces on equal-aspect lat/lon axes (no basemap tiles, no network fetches). Boundaries are filled and colored by FIS with a fixed 0–100 colorbar. Hover shows friendly label, acres, dominant crop, and FIS. CRS caption: WGS 84 (EPSG:4326).
+- **Weather/Climate:** Stacked subplots — top panel TMAX/TMIN lines with cumulative GDD; bottom panel precipitation bars. Year toggle (2024/2025) via Plotly updatemenus. GDD base temperature is explicitly stated as 10°C (50°F).
 - **Methodology & Narrative:** The formula, weights, per-field component table, and written interpretation of actual computed patterns.
 
 ## 4. Field Intelligence Score (FIS)
