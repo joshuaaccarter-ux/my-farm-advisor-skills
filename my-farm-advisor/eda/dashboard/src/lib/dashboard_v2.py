@@ -335,8 +335,8 @@ def _is_at_risk(fis: int, threshold: int) -> bool:
 # ---------------------------------------------------------------------------
 # Chart builders
 # ---------------------------------------------------------------------------
-def _build_locator_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
-    """Small overview map showing all field centroids colored by FIS."""
+def _build_offline_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
+    """Offline fallback: unified field boundary map on plain cartesian axes (no tiles)."""
     traces: list[dict[str, Any]] = []
     all_lats: list[float] = []
     all_lons: list[float] = []
@@ -347,52 +347,161 @@ def _build_locator_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any
             continue
         row = row.iloc[0]
         fis = int(row["FIS"])
-        lat = float(row["centroid_lat"])
-        lon = float(row["centroid_lon"])
-        all_lats.append(lat)
-        all_lons.append(lon)
-        label = str(row["field_label"])
-        traces.append({
-            "type": "scatter",
-            "x": [lon],
-            "y": [lat],
-            "mode": "markers+text",
-            "marker": {
-                "size": 14,
-                "color": _fis_color_solid(fis),
-                "line": {"width": 1, "color": "#1E3D2B"},
-            },
-            "text": [label],
-            "textposition": "top center",
-            "textfont": {"size": 10, "color": "#333"},
-            "hovertemplate": f"{label}<br>FIS: {fis}<extra></extra>",
-            "showlegend": False,
-        })
-    if not traces:
+        geom = feat.geometry
+        if geom.geom_type == "Polygon":
+            geoms = [geom]
+        elif geom.geom_type == "MultiPolygon":
+            geoms = list(geom.geoms)
+        else:
+            continue
+        for poly in geoms:
+            lons = [c[0] for c in poly.exterior.coords]
+            lats = [c[1] for c in poly.exterior.coords]
+            all_lats.extend(lats)
+            all_lons.extend(lons)
+            label = str(row["field_label"])
+            ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
+            acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
+            crop = str(row["dominant_crop"])
+            traces.append({
+                "type": "scatter",
+                "x": lons,
+                "y": lats,
+                "mode": "lines",
+                "fill": "toself",
+                "fillcolor": _fis_color(fis),
+                "line": {"width": 2, "color": "#1E3D2B"},
+                "name": label,
+                "text": f"{label}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
+                "hoverinfo": "text",
+                "showlegend": False,
+            })
+    if not traces or not all_lats:
         return {}
-    pad = 0.25
+    pad = 0.15
     lat_range = max(all_lats) - min(all_lats) if len(all_lats) > 1 else 0.01
     lon_range = max(all_lons) - min(all_lons) if len(all_lons) > 1 else 0.01
+    center_lat = (min(all_lats) + max(all_lats)) / 2
     layout = {
-        "title": {"text": "Field Locations (centroids)"},
+        "title": {"text": "Field Boundaries (offline view — no basemap tiles)"},
         "xaxis": {
             "title": "Longitude",
             "range": [min(all_lons) - lon_range * pad, max(all_lons) + lon_range * pad],
             "scaleanchor": "y",
-            "scaleratio": math.cos(math.radians(sum(all_lats) / len(all_lats))) if all_lats and abs(sum(all_lats) / len(all_lats)) < 89 else 1.0,
+            "scaleratio": math.cos(math.radians(center_lat)) if abs(center_lat) < 89 else 1.0,
             "gridcolor": THEME["grid_color"],
             "linecolor": THEME["grid_color"],
-            "showgrid": False,
         },
         "yaxis": {
             "title": "Latitude",
             "range": [min(all_lats) - lat_range * pad, max(all_lats) + lat_range * pad],
             "gridcolor": THEME["grid_color"],
             "linecolor": THEME["grid_color"],
-            "showgrid": False,
         },
-        "margin": {"r": 20, "t": 40, "l": 60, "b": 40},
+        "margin": {"r": 60, "t": 40, "l": 60, "b": 40},
         "showlegend": False,
+    }
+    return _apply_theme({"data": traces, "layout": layout})
+
+
+def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
+    """Online map using Plotly scattermap (MapLibre) with Esri satellite tiles."""
+    traces: list[dict[str, Any]] = []
+    all_lats: list[float] = []
+    all_lons: list[float] = []
+    for _, feat in gdf.iterrows():
+        field_id = str(feat["field_id"])
+        row = df[df["field_id"] == field_id]
+        if row.empty:
+            continue
+        row = row.iloc[0]
+        fis = int(row["FIS"])
+        geom = feat.geometry
+        if geom.geom_type == "Polygon":
+            geoms = [geom]
+        elif geom.geom_type == "MultiPolygon":
+            geoms = list(geom.geoms)
+        else:
+            continue
+        for poly in geoms:
+            lons = [c[0] for c in poly.exterior.coords]
+            lats = [c[1] for c in poly.exterior.coords]
+            all_lats.extend(lats)
+            all_lons.extend(lons)
+            label = str(row["field_label"])
+            ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
+            acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
+            crop = str(row["dominant_crop"])
+            traces.append({
+                "type": "scattermap",
+                "lat": lats,
+                "lon": lons,
+                "mode": "lines",
+                "fill": "toself",
+                "fillcolor": _fis_color(fis),
+                "line": {"width": 2, "color": "#1E3D2B"},
+                "name": label,
+                "text": f"{label}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
+                "hoverinfo": "text",
+                "showlegend": False,
+            })
+    if not traces or not all_lats:
+        return {}
+
+    pad = 0.15
+    lat_range = max(all_lats) - min(all_lats) if len(all_lats) > 1 else 0.01
+    lon_range = max(all_lons) - min(all_lons) if len(all_lons) > 1 else 0.01
+    center_lat = (min(all_lats) + max(all_lats)) / 2
+    center_lon = (min(all_lons) + max(all_lons)) / 2
+    max_span = max(lat_range, lon_range)
+    zoom = max(0, min(22, int(math.log2(360 / (max_span * (1 + pad * 2)))) + 1))
+
+    _ESRI_STYLE = {
+        "version": 8,
+        "sources": {
+            "esri": {
+                "type": "raster",
+                "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+                "tileSize": 256,
+                "attribution": "Imagery \u00a9 Esri \u2014 World Imagery",
+            }
+        },
+        "layers": [{"id": "esri-layer", "type": "raster", "source": "esri"}],
+    }
+
+    layout = {
+        "title": {"text": "Farm Map — Satellite View"},
+        "map": {
+            "style": _ESRI_STYLE,
+            "center": {"lat": center_lat, "lon": center_lon},
+            "zoom": zoom,
+        },
+        "margin": {"r": 0, "t": 40, "l": 0, "b": 0},
+        "showlegend": False,
+        "updatemenus": [
+            {
+                "type": "buttons",
+                "direction": "left",
+                "buttons": [
+                    {
+                        "label": "Satellite",
+                        "method": "relayout",
+                        "args": [{"map.style": _ESRI_STYLE}],
+                    },
+                    {
+                        "label": "OpenStreetMap",
+                        "method": "relayout",
+                        "args": [{"map.style": "open-street-map"}],
+                    },
+                ],
+                "pad": {"r": 10, "t": 10},
+                "showactive": True,
+                "x": 0.99,
+                "xanchor": "right",
+                "y": 1.02,
+                "yanchor": "top",
+            }
+        ],
     }
     return _apply_theme({"data": traces, "layout": layout})
 
@@ -705,7 +814,8 @@ def generate_dashboard_html(
     bar_ranking = _build_bar_ranking(df)
     soil_chart = _build_soil_chart(df)
     scatter = _build_scatter(df)
-    locator_map = _build_locator_map(df, gdf)
+    online_map = _build_online_map(df, gdf)
+    offline_map = _build_offline_map(df, gdf)
     field_maps: list[dict[str, Any]] = []
     for _, feat in gdf.iterrows():
         field_id = str(feat["field_id"])
@@ -721,7 +831,8 @@ def generate_dashboard_html(
         "bar_ranking": bar_ranking,
         "soil_distribution": soil_chart,
         "scatter": scatter,
-        "locator_map": locator_map,
+        "online_map": online_map,
+        "offline_map": offline_map,
         "field_maps": field_maps,
         "weather": weather,
     }
@@ -908,7 +1019,7 @@ section h2 {{ margin:0 0 14px 0; font-size:18px; font-weight:600; color:var(--de
 /* Map grid */
 .map-grid {{ display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; margin-top:12px; }}
 .map-cell {{ border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#F7F5F0; }}
-.map-locator-wrap {{ margin-bottom:16px; max-width:520px; }}
+.offline-note {{ font-size:12px; color:var(--muted); margin-top:8px; padding:8px 12px; background:var(--cream); border-left:3px solid var(--gold); border-radius:0 4px 4px 0; }}
 
 /* Tables */
 .table-wrap {{ overflow-x:auto; margin-top:12px; border:1px solid var(--border); border-radius:8px; }}
@@ -965,7 +1076,9 @@ tr.at-risk td:first-child {{ border-left:3px solid var(--terracotta); }}
 {_sec("RELATIONSHIP", "NDVI vs Soil Organic Matter", _chart("scatter-chart", "Bubble size = acreage. Color = FIS via one-hue green ramp. Soil varies field-to-field while weather is county-scale, so soil is the actionable lever."))}
 </div>
 
-{_sec("MAP", "Geospatial View", '<div class="map-locator-wrap">' + _chart_small("locator-map", 320) + '</div>' + '<div class="map-grid">' + field_map_divs + '</div>' + '<div class="caption">CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass. Each panel shows one field zoomed to its own extent; the locator above preserves relative geography. Fields colored by FIS via one-hue green ramp.</div>' + _n("The map reveals spatial clustering: neighboring fields often share similar scores because soil parent material and drainage patterns are landscape-driven."))}
+{_sec("FARM MAP", "Geospatial Overview", '<div id="online-map-wrap" style="display:none;">' + _chart("online-map", "Imagery © Esri — World Imagery. Use the toggle above the map to switch between Satellite and OpenStreetMap views.") + '</div>' + '<div id="offline-map-wrap">' + _chart("offline-map") + '<div class="offline-note">Offline mode — basemap unavailable; showing field geometry only.</div></div>' + _n("The satellite view provides rich visual context for field boundaries, infrastructure, and surrounding land cover. When offline, the fallback shows the same boundary polygons without the basemap."))}
+
+{_sec("GALLERY", "Field Gallery", '<div class="map-grid">' + field_map_divs + '</div>' + '<div class="caption">Each panel shows one field zoomed to its own extent. Fields colored by FIS via one-hue green ramp. CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass.</div>' + _n("The gallery makes it easy to compare individual field shapes, sizes, and scores side-by-side."))}
 
 {_sec("WEATHER", "Weather & Climate", _chart("weather-chart", narrative_weather))}
 
@@ -986,13 +1099,42 @@ function safePlot(id, fig) {{
 safePlot('bar-chart', FIGS.bar_ranking);
 safePlot('soil-chart', FIGS.soil_distribution);
 safePlot('scatter-chart', FIGS.scatter);
-safePlot('locator-map', FIGS.locator_map);
 if (FIGS.field_maps) {{
   FIGS.field_maps.forEach(function(fig, i) {{
     safePlot('field-map-' + i, fig);
   }});
 }}
 safePlot('weather-chart', FIGS.weather);
+
+// Progressive enhancement: test tile reachability, then show satellite or offline fallback
+(async function() {{
+  var onlineWrap = document.getElementById('online-map-wrap');
+  var offlineWrap = document.getElementById('offline-map-wrap');
+  var isOnline = false;
+  try {{
+    var controller = new AbortController();
+    var timeout = setTimeout(function() {{ controller.abort(); }}, 2500);
+    // Fetch a small Esri tile with no-cors to avoid CORS errors; we only care about reachability
+    await fetch('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/0/0/0', {{
+      signal: controller.signal,
+      mode: 'no-cors',
+      cache: 'no-store'
+    }});
+    clearTimeout(timeout);
+    isOnline = true;
+  }} catch (e) {{
+    isOnline = false;
+  }}
+  if (isOnline && FIGS.online_map && FIGS.online_map.data && FIGS.online_map.data.length > 0) {{
+    if (onlineWrap) onlineWrap.style.display = '';
+    if (offlineWrap) offlineWrap.style.display = 'none';
+    safePlot('online-map', FIGS.online_map);
+  }} else {{
+    if (onlineWrap) onlineWrap.style.display = 'none';
+    if (offlineWrap) offlineWrap.style.display = '';
+    safePlot('offline-map', FIGS.offline_map);
+  }}
+}})();
 </script>
 </body>
 </html>
