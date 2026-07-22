@@ -304,7 +304,7 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 - Field boundaries: [`field-management/field-boundaries/GUIDE.md`](field-management/field-boundaries/GUIDE.md)
 - SSURGO workflows: [`soil/ssurgo-soil/GUIDE.md`](soil/ssurgo-soil/GUIDE.md)
 - Sentinel-2 workflows: [`imagery/sentinel2-imagery/GUIDE.md`](imagery/sentinel2-imagery/GUIDE.md)
-- Capstone dashboard: [`eda/dashboard/GUIDE.md`](eda/dashboard/GUIDE.md)
+- Capstone dashboard: [`eda/dashboard/GUIDE.md`](eda/dashboard/GUIDE.md) — run with `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python my-farm-advisor/eda/dashboard/scripts/run_dashboard.py`; outputs land under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/dashboard/` (HTML + CSV). Requires the runtime venv (`pandas`, `geopandas`, `plotly`, `rasterio`, `shapely`).
 - Weather workflows: [`weather/nasa-power-weather/GUIDE.md`](weather/nasa-power-weather/GUIDE.md)
 
 ## Data and Runtime Notes
