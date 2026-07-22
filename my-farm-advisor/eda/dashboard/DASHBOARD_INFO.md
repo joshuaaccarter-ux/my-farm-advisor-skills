@@ -29,14 +29,34 @@ setting dominant crop to "Unknown".
 
 ## 3. Dashboard Explanation
 
-The dashboard is a single-page **offline** HTML file. Plotly.js is embedded fully inline (~4.7 MB) so the file renders with Wi-Fi off. No external network requests are made.
+The dashboard is a single-page **offline** HTML file. Plotly.js is embedded fully inline (~4.8 MB) so the file renders with Wi-Fi off. No external network requests are made.
 
-- **Header:** Grower name, county/state, generation timestamp, and one-line purpose.
-- **KPI Row:** Average FIS (first), total fields, total acreage, average NDVI, total season rainfall.
-- **Exploratory Charts:** Horizontal bar ranking by FIS; grouped bar for pH and OM; scatter of NDVI vs soil organic matter.
-- **Geospatial Map:** Tile-free polygon traces on equal-aspect lat/lon axes (no basemap tiles, no network fetches). Boundaries are filled and colored by FIS with a fixed 0–100 colorbar. Hover shows friendly label, acres, dominant crop, and FIS. CRS caption: WGS 84 (EPSG:4326).
-- **Weather/Climate:** Stacked subplots — top panel TMAX/TMIN lines with cumulative GDD; bottom panel precipitation bars. Year toggle (2024/2025) via Plotly updatemenus. GDD base temperature is explicitly stated as 10°C (50°F).
-- **Methodology & Narrative:** The formula, weights, per-field component table, and written interpretation of actual computed patterns.
+### Visual Identity
+- **Page plane:** warm off-white `#F7F5F0`.
+- **Cards:** white `#FFFFFF` with 1px hairline border `rgba(0,0,0,0.08)`, soft shadow, 12 px radius.
+- **Header band:** full-bleed deep green `#1E3D2B` background, off-white text, 3 px gold `#C79A3B` rule underneath.
+- **Typography:** system-ui stack; header 28 px, section titles 18 px semibold with small uppercase gold kicker above, body 14 px, captions 12.5 px muted `#6B6960`. Numbers use `font-variant-numeric: tabular-nums`.
+- **Section rhythm:** 24 px card padding, 20 px gaps.
+
+### Color System
+FIS is a magnitude, so it uses a **one-hue sequential green ramp** (light → dark) that is fixed 0–100 for every chart and all three growers:
+- `#DCEBDD` → `#A5C9A8` → `#6FA875` → `#3F8348` → `#1E5B2A`
+
+The old red→green rainbow was removed because it is colorblind-hostile and reads as noise.
+
+"At risk" (bottom-3 FIS fields) is treated as a **status**, not a color scale: a small terracotta `#C05B3F` accent (left border on rows/bars, ⚠ badge annotation) marks them; color alone is never used for risk.
+
+**Weather palette:** precip bars muted blue `#5B8DB8`, TMAX line warm `#C05B3F`, TMIN line steel `#7A9BB5`, GDD dark green `#2E7D32`. No other colors.
+
+### Layout Sections
+- **KPI Row:** stat tiles with label as small uppercase kicker above the number. Avg FIS is the hero tile (deep green background, off-white text, one-line delta note showing the range).
+- **Ranking Bar:** horizontal bars in the green ramp, FIS value as the only bar label, ⚠ at-risk badge on bottom-3. Axis starts at 35 to emphasize spread.
+- **Soil Chart:** two side-by-side panels — pH with a dashed reference line at 6.5 labeled "optimum"; OM% with the grower median line. Same field order as the FIS ranking.
+- **Scatter:** NDVI vs OM, bubble size = acreage, color = FIS via the same green ramp.
+- **Geospatial View:** replaced the single zoomed-out map with a **small-multiples grid** — one mini-panel per field (2 rows × 5 cols), each boundary polygon filling its own panel, filled by FIS ramp, title shows field label and FIS, caption shows acres/crop/NDVI. A **locator panel** (county-extent centroids colored by FIS) sits above to preserve relative geography. Fully offline: plain scatter polygons, no basemap tiles.
+- **Weather/Climate:** three stacked panels sharing the x-axis — (a) TMAX/TMIN lines, (b) cumulative GDD, (c) daily precip bars. No dual axis. Year toggle (2024/2025) top-right, legend horizontal under the title.
+- **Captions:** one styled muted caption directly under each figure. Narrative callout boxes (insight boxes) are kept only where they add interpretation the caption does not; they use a gold left border and cream `#FBF8F1` background.
+- **Methodology & Narrative:** formula, weights, per-field component table (at-risk rows highlighted), and written interpretation of actual computed patterns.
 
 ## 4. Field Intelligence Score (FIS)
 
@@ -76,7 +96,12 @@ Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30
 - **Pattern:** Nebraska has the highest raw NDVI values (irrigation effect) but also the widest soil-quality spread. The top field’s NDVI is exceptional; the bottom field is constrained by soil, not weather. Heat stress is high (~39–48 days >32°C, giving ~10–17 W_heat pts).
 - **Action:** Soil amendments (lime for pH, drainage improvements) on low-S fields could raise FIS by 10+ points.
 
-## 6. AI Usage
+## 6. Changelog
+
+- **Bug fix (Jul 2026):** The "Season Rainfall" KPI previously summed precipitation across all fields (168.2 in) because county-scale weather is identical per field. It now correctly shows the grower-average season precipitation (~16.8 in). Other KPIs were audited: Total Acreage correctly uses sum; Avg FIS, Avg NDVI, and Total Fields were already correct.
+- **Design overhaul (Jul 2026):** Complete visual identity refresh — warm off-white page plane, deep-green header band with gold rule, one-hue sequential green FIS ramp replacing the red→green rainbow, terracotta at-risk badges for bottom-3 fields, stat-tile KPI row with hero Avg FIS tile, small-multiples map grid with locator panel, three-panel weather stack (no dual axis), split soil chart with reference lines, deduplicated captions, and responsive breakpoints.
+
+## 7. AI Usage
 
 - **OpenCode/Claude** were used for:
   - Scaffolding the Python module structure and path helpers.

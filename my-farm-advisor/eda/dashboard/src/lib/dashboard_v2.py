@@ -1,7 +1,7 @@
 """
 Row Crop Intelligence Data Dashboard — integration, scoring, and HTML generation.
 
-Produces one self-contained interactive HTML file per grower using Plotly (CDN).
+Produces one self-contained interactive HTML file per grower using inline Plotly.
 """
 from __future__ import annotations
 
@@ -256,10 +256,10 @@ def compute_fis(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# Plotly theme
+# Design system
 # ---------------------------------------------------------------------------
 THEME = {
-    "font_family": "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
+    "font_family": "system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif",
     "title_color": "#1E3D2B",
     "accent": "#2E7D32",
     "text_color": "#333333",
@@ -267,6 +267,14 @@ THEME = {
     "paper_bgcolor": "rgba(0,0,0,0)",
     "plot_bgcolor": "#FAFAFA",
 }
+
+# Weather palette
+PRECIP_COLOR = "#5B8DB8"
+TMAX_COLOR = "#C05B3F"
+TMIN_COLOR = "#7A9BB5"
+GDD_COLOR = "#2E7D32"
+TERRACOTTA = "#C05B3F"
+GOLD = "#C79A3B"
 
 
 def _apply_theme(fig_dict: dict[str, Any]) -> dict[str, Any]:
@@ -279,7 +287,7 @@ def _apply_theme(fig_dict: dict[str, Any]) -> dict[str, Any]:
         layout["title"]["font"] = {"color": THEME["title_color"], "size": 16}
     layout["paper_bgcolor"] = THEME["paper_bgcolor"]
     layout["plot_bgcolor"] = THEME["plot_bgcolor"]
-    for axis_key in ["xaxis", "yaxis", "yaxis2", "yaxis3"]:
+    for axis_key in ["xaxis", "yaxis", "yaxis2", "yaxis3", "xaxis2", "xaxis3"]:
         if axis_key in layout:
             ax = layout[axis_key]
             ax["gridcolor"] = THEME["grid_color"]
@@ -290,30 +298,45 @@ def _apply_theme(fig_dict: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Color helpers
+# Color system — one-hue sequential green ramp
 # ---------------------------------------------------------------------------
 def _fis_color(fis: int) -> str:
-    if fis < 20:    return "rgba(215,48,39,0.85)"
-    elif fis < 40:  return "rgba(252,141,89,0.85)"
-    elif fis < 60:  return "rgba(254,224,139,0.85)"
-    elif fis < 80:  return "rgba(217,239,139,0.85)"
-    elif fis < 90:  return "rgba(145,207,96,0.85)"
-    else:           return "rgba(26,152,80,0.85)"
+    """One-hue sequential green ramp, fixed 0–100, same for all growers."""
+    if fis < 20:    return "rgba(220,235,221,0.92)"
+    elif fis < 40:  return "rgba(165,201,168,0.92)"
+    elif fis < 60:  return "rgba(111,168,117,0.92)"
+    elif fis < 80:  return "rgba(63,131,72,0.92)"
+    else:           return "rgba(30,91,42,0.92)"
 
 
 def _fis_color_solid(fis: int) -> str:
-    if fis < 20:    return "#d73027"
-    elif fis < 40:  return "#fc8d59"
-    elif fis < 60:  return "#fee08b"
-    elif fis < 80:  return "#d9ef8b"
-    elif fis < 90:  return "#91cf60"
-    else:           return "#1a9850"
+    if fis < 20:    return "#DCEBDD"
+    elif fis < 40:  return "#A5C9A8"
+    elif fis < 60:  return "#6FA875"
+    elif fis < 80:  return "#3F8348"
+    else:           return "#1E5B2A"
+
+
+def _fis_colorscale() -> list[list[Any]]:
+    return [[0.0, "#DCEBDD"], [0.2, "#A5C9A8"], [0.4, "#6FA875"], [0.6, "#3F8348"], [0.8, "#1E5B2A"], [1.0, "#1E5B2A"]]
+
+
+def _at_risk_threshold(df: pd.DataFrame) -> int:
+    """Return the FIS threshold for bottom-3 at-risk fields."""
+    if len(df) <= 3:
+        return int(df["FIS"].min())
+    return int(df["FIS"].nsmallest(3).iloc[-1])
+
+
+def _is_at_risk(fis: int, threshold: int) -> bool:
+    return fis <= threshold
 
 
 # ---------------------------------------------------------------------------
 # Chart builders
 # ---------------------------------------------------------------------------
-def _build_map_figure(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
+def _build_locator_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
+    """Small overview map showing all field centroids colored by FIS."""
     traces: list[dict[str, Any]] = []
     all_lats: list[float] = []
     all_lons: list[float] = []
@@ -323,101 +346,129 @@ def _build_map_figure(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
         if row.empty:
             continue
         row = row.iloc[0]
+        fis = int(row["FIS"])
+        lat = float(row["centroid_lat"])
+        lon = float(row["centroid_lon"])
+        all_lats.append(lat)
+        all_lons.append(lon)
         label = str(row["field_label"])
-        geom = feat.geometry
-        if geom.geom_type == "Polygon":
-            geoms = [geom]
-        elif geom.geom_type == "MultiPolygon":
-            geoms = list(geom.geoms)
-        else:
-            continue
-        for poly in geoms:
-            lons = [c[0] for c in poly.exterior.coords]
-            lats = [c[1] for c in poly.exterior.coords]
-            all_lats.extend(lats)
-            all_lons.extend(lons)
-            fis = int(row["FIS"])
-            ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row["ndvi_2025_mean"]) else "N/A"
-            acres = round(float(row["acreage"]), 1) if pd.notna(row["acreage"]) else "N/A"
-            crop = str(row["dominant_crop"])
-            traces.append({
-                "type": "scatter",
-                "x": lons,
-                "y": lats,
-                "mode": "lines",
-                "fill": "toself",
-                "fillcolor": _fis_color(fis),
-                "line": {"width": 2, "color": "#1E3D2B"},
-                "name": label,
-                "text": f"{label}<br>ID: {field_id}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
-                "hoverinfo": "text",
-                "showlegend": False,
-            })
-    if not traces or not all_lats:
+        traces.append({
+            "type": "scatter",
+            "x": [lon],
+            "y": [lat],
+            "mode": "markers+text",
+            "marker": {
+                "size": 14,
+                "color": _fis_color_solid(fis),
+                "line": {"width": 1, "color": "#1E3D2B"},
+            },
+            "text": [label],
+            "textposition": "top center",
+            "textfont": {"size": 10, "color": "#333"},
+            "hovertemplate": f"{label}<br>FIS: {fis}<extra></extra>",
+            "showlegend": False,
+        })
+    if not traces:
         return {}
-
-    # Auto-fit bounds with 15% padding
-    pad = 0.15
-    min_lat, max_lat = min(all_lats), max(all_lats)
-    min_lon, max_lon = min(all_lons), max(all_lons)
-    lat_range = max_lat - min_lat
-    lon_range = max_lon - min_lon
-    center_lat = (min_lat + max_lat) / 2
-    lat_pad = lat_range * pad if lat_range > 0 else 0.01
-    lon_pad = lon_range * pad if lon_range > 0 else 0.01
-    x0, x1 = min_lon - lon_pad, max_lon + lon_pad
-    y0, y1 = min_lat - lat_pad, max_lat + lat_pad
-
-    # Add a light background frame / spatial context
-    traces.insert(0, {
-        "type": "scatter",
-        "x": [x0, x1, x1, x0, x0],
-        "y": [y0, y0, y1, y1, y0],
-        "mode": "lines",
-        "fill": "toself",
-        "fillcolor": "rgba(240,240,240,0.5)",
-        "line": {"width": 0},
-        "hoverinfo": "skip",
-        "showlegend": False,
-    })
-
-    # Dummy marker trace for fixed 0–100 FIS colorbar
-    traces.append({
-        "type": "scatter",
-        "x": [center_lat],
-        "y": [center_lat],
-        "mode": "markers",
-        "marker": {
-            "color": [0, 100],
-            "colorscale": [[0.0, "#d73027"], [0.2, "#fc8d59"], [0.4, "#fee08b"], [0.6, "#d9ef8b"], [0.8, "#91cf60"], [1.0, "#1a9850"]],
-            "showscale": True,
-            "colorbar": {"title": "FIS", "x": 1.02, "thickness": 12, "tickvals": [0, 20, 40, 60, 80, 100]},
-            "opacity": 0,
-        },
-        "hoverinfo": "skip",
-        "showlegend": False,
-    })
-
+    pad = 0.25
+    lat_range = max(all_lats) - min(all_lats) if len(all_lats) > 1 else 0.01
+    lon_range = max(all_lons) - min(all_lons) if len(all_lons) > 1 else 0.01
     layout = {
-        "title": {"text": "Field Boundaries colored by Field Intelligence Score"},
+        "title": {"text": "Field Locations (centroids)"},
         "xaxis": {
             "title": "Longitude",
-            "range": [x0, x1],
+            "range": [min(all_lons) - lon_range * pad, max(all_lons) + lon_range * pad],
             "scaleanchor": "y",
-            "scaleratio": math.cos(math.radians(center_lat)) if abs(center_lat) < 89 else 1.0,
+            "scaleratio": math.cos(math.radians(sum(all_lats) / len(all_lats))) if all_lats and abs(sum(all_lats) / len(all_lats)) < 89 else 1.0,
             "gridcolor": THEME["grid_color"],
             "linecolor": THEME["grid_color"],
+            "showgrid": False,
         },
         "yaxis": {
             "title": "Latitude",
-            "range": [y0, y1],
+            "range": [min(all_lats) - lat_range * pad, max(all_lats) + lat_range * pad],
             "gridcolor": THEME["grid_color"],
             "linecolor": THEME["grid_color"],
+            "showgrid": False,
         },
-        "margin": {"r": 60, "t": 40, "l": 60, "b": 40},
+        "margin": {"r": 20, "t": 40, "l": 60, "b": 40},
         "showlegend": False,
     }
     return _apply_theme({"data": traces, "layout": layout})
+
+
+def _build_field_mini_map(row: pd.Series, feat: Any) -> dict[str, Any]:
+    """Single-field mini-map that fills its panel with the boundary polygon."""
+    geom = feat.geometry
+    if geom.geom_type == "Polygon":
+        geoms = [geom]
+    elif geom.geom_type == "MultiPolygon":
+        geoms = list(geom.geoms)
+    else:
+        return {}
+    fis = int(row["FIS"])
+    label = str(row["field_label"])
+    ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
+    acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
+    crop = str(row["dominant_crop"])
+    traces: list[dict[str, Any]] = []
+    all_lats: list[float] = []
+    all_lons: list[float] = []
+    for poly in geoms:
+        lons = [c[0] for c in poly.exterior.coords]
+        lats = [c[1] for c in poly.exterior.coords]
+        all_lats.extend(lats)
+        all_lons.extend(lons)
+        traces.append({
+            "type": "scatter",
+            "x": lons,
+            "y": lats,
+            "mode": "lines",
+            "fill": "toself",
+            "fillcolor": _fis_color(fis),
+            "line": {"width": 1.5, "color": "#1E3D2B"},
+            "hoverinfo": "skip",
+            "showlegend": False,
+        })
+    if not traces:
+        return {}
+    pad = 0.12
+    lat_range = max(all_lats) - min(all_lats)
+    lon_range = max(all_lons) - min(all_lons)
+    center_lat = (min(all_lats) + max(all_lats)) / 2
+    layout = {
+        "title": {"text": f"{label} — FIS {fis}", "font": {"size": 12}},
+        "xaxis": {
+            "range": [min(all_lons) - lon_range * pad, max(all_lons) + lon_range * pad],
+            "scaleanchor": "y",
+            "scaleratio": math.cos(math.radians(center_lat)) if abs(center_lat) < 89 else 1.0,
+            "showgrid": False,
+            "showticklabels": False,
+            "zeroline": False,
+        },
+        "yaxis": {
+            "range": [min(all_lats) - lat_range * pad, max(all_lats) + lat_range * pad],
+            "showgrid": False,
+            "showticklabels": False,
+            "zeroline": False,
+        },
+        "margin": {"r": 4, "t": 28, "l": 4, "b": 4},
+        "showlegend": False,
+        "paper_bgcolor": "#F7F5F0",
+        "plot_bgcolor": "#F7F5F0",
+        "annotations": [
+            {
+                "x": 0.5,
+                "y": -0.08,
+                "xref": "paper",
+                "yref": "paper",
+                "text": f"{acres} ac | {crop} | NDVI {ndvi}",
+                "showarrow": False,
+                "font": {"size": 9, "color": "#6B6960"},
+            }
+        ],
+    }
+    return {"data": traces, "layout": layout}
 
 
 def _process_weather_year(wdf: pd.DataFrame, year: int) -> dict[str, Any]:
@@ -439,33 +490,47 @@ def _process_weather_year(wdf: pd.DataFrame, year: int) -> dict[str, Any]:
 
 
 def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, Any]) -> dict[str, Any]:
-    traces: list[dict[str, Any]] = []
-    visible_2025 = [True] * 4 + [False] * 4
-    visible_2024 = [False] * 4 + [True] * 4
+    """Three stacked panels: temp, GDD, precip. No dual axis."""
+    try:
+        from plotly.subplots import make_subplots
+        import plotly.graph_objects as go
+    except Exception as exc:
+        logger.warning("Plotly subplots unavailable: %s", exc)
+        return {}
+
+    fig = make_subplots(
+        rows=3, cols=1, shared_xaxes=True,
+        vertical_spacing=0.08,
+        row_heights=[0.4, 0.3, 0.3],
+        subplot_titles=("Temperature", "Cumulative GDD", "Daily Precipitation"),
+    )
+
     years_data = [("2025", weather_2025), ("2024", weather_2024)]
     for year_label, data in years_data:
         if not data:
             continue
         dates = data["dates"]
-        suffix = f" ({year_label})"
-        traces.append({"type": "bar", "x": dates, "y": data["precip"], "name": f"Precip{suffix}", "marker": {"color": "#3182bd"}, "xaxis": "x2", "yaxis": "y2", "visible": year_label == "2025"})
-        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["tmax"], "name": f"TMAX{suffix}", "line": {"color": "#d73027", "width": 2}, "xaxis": "x", "yaxis": "y", "visible": year_label == "2025"})
-        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["tmin"], "name": f"TMIN{suffix}", "line": {"color": "#4575b4", "width": 2}, "xaxis": "x", "yaxis": "y", "visible": year_label == "2025"})
-        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["cum_gdd"], "name": f"Cum GDD{suffix}", "line": {"color": "#2ca02c", "dash": "dash", "width": 2}, "xaxis": "x", "yaxis": "y3", "visible": year_label == "2025"})
-    if not traces:
-        return {}
+        visible = year_label == "2025"
+        fig.add_trace(go.Scatter(x=dates, y=data["tmax"], name=f"TMAX ({year_label})", mode="lines",
+            line={"color": TMAX_COLOR, "width": 2}, visible=visible), row=1, col=1)
+        fig.add_trace(go.Scatter(x=dates, y=data["tmin"], name=f"TMIN ({year_label})", mode="lines",
+            line={"color": TMIN_COLOR, "width": 2}, visible=visible), row=1, col=1)
+        fig.add_trace(go.Scatter(x=dates, y=data["cum_gdd"], name=f"Cum GDD ({year_label})", mode="lines",
+            line={"color": GDD_COLOR, "width": 2}, visible=visible), row=2, col=1)
+        fig.add_trace(go.Bar(x=dates, y=data["precip"], name=f"Precip ({year_label})", marker_color=PRECIP_COLOR, visible=visible), row=3, col=1)
 
-    layout = {
-        "title": {"text": "Growing Season Weather & GDD (base 10°C / 50°F)"},
-        "xaxis": {"title": "", "domain": [0, 1], "showticklabels": False, "matches": "x2"},
-        "yaxis": {"title": "Temp (°C)", "side": "left", "domain": [0.55, 1], "gridcolor": THEME["grid_color"]},
-        "yaxis3": {"title": "Cum GDD", "overlaying": "y", "side": "right", "anchor": "x", "position": 1.0},
-        "xaxis2": {"title": "Date", "domain": [0, 1], "showticklabels": True, "domain": [0, 1]},
-        "yaxis2": {"title": "Precip (in)", "side": "left", "domain": [0, 0.42], "gridcolor": THEME["grid_color"]},
-        "legend": {"orientation": "h", "y": 1.08, "x": 0.5, "xanchor": "center", "bgcolor": "rgba(255,255,255,0.8)"},
-        "margin": {"t": 80, "b": 40},
-        "updatemenus": [
-            {
+    fig.update_layout(
+        title={"text": f"Growing Season Weather & GDD (base {GDD_BASE_C}°C / {GDD_BASE_F}°F)"},
+        legend={"orientation": "h", "y": 1.12, "x": 0.5, "xanchor": "center", "bgcolor": "rgba(255,255,255,0.8)"},
+        margin={"t": 100, "b": 40},
+        hovermode="x unified",
+    )
+
+    if weather_2024 and weather_2025:
+        visible_2025 = [True, True, True, True, False, False, False, False]
+        visible_2024 = [False, False, False, False, True, True, True, True]
+        fig.update_layout(
+            updatemenus=[{
                 "type": "buttons",
                 "direction": "left",
                 "buttons": [
@@ -476,20 +541,42 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
                 "showactive": True,
                 "x": 0.99,
                 "xanchor": "right",
-                "y": 1.08,
+                "y": 1.18,
                 "yanchor": "top",
-            }
-        ] if weather_2024 and weather_2025 else [],
-    }
-    return _apply_theme({"data": traces, "layout": layout})
+            }]
+        )
+
+    # Axis styling
+    fig.update_xaxes(showgrid=False, linecolor=THEME["grid_color"])
+    fig.update_yaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"])
+    fig.update_yaxes(title_text="°C", row=1, col=1)
+    fig.update_yaxes(title_text="GDD", row=2, col=1)
+    fig.update_yaxes(title_text="inches", row=3, col=1)
+    fig.update_xaxes(title_text="Date", row=3, col=1)
+
+    fig_dict = fig.to_dict()
+    return _apply_theme(fig_dict)
 
 
 def _build_bar_ranking(df: pd.DataFrame) -> dict[str, Any]:
     d = df.sort_values("FIS", ascending=True)
     fields = d["field_label"].tolist()
     fis = d["FIS"].tolist()
-    ndvi = d["ndvi_2025_mean"].fillna(0).round(3).tolist()
     colors = [_fis_color_solid(int(v)) for v in fis]
+    threshold = _at_risk_threshold(df)
+    annotations: list[dict[str, Any]] = []
+    for i, (_, row) in enumerate(d.iterrows()):
+        if _is_at_risk(int(row["FIS"]), threshold):
+            annotations.append({
+                "x": 38,
+                "y": row["field_label"],
+                "xref": "x",
+                "yref": "y",
+                "text": "⚠ at risk",
+                "showarrow": False,
+                "font": {"size": 10, "color": TERRACOTTA},
+                "xanchor": "right",
+            })
     return _apply_theme({
         "data": [
             {
@@ -498,52 +585,61 @@ def _build_bar_ranking(df: pd.DataFrame) -> dict[str, Any]:
                 "y": fields,
                 "x": fis,
                 "marker": {"color": colors},
-                "text": [f"FIS {v} | NDVI {n:.3f}" for v, n in zip(fis, ndvi)],
+                "text": [f"FIS {v}" for v in fis],
                 "textposition": "outside",
-                "hovertemplate": "%{y}<br>FIS: %{x}<extra></extra>",
+                "hovertemplate": "%{y}<br>FIS: %{x}<br>NDVI: %{customdata:.3f}<extra></extra>",
+                "customdata": d["ndvi_2025_mean"].fillna(0).round(3).tolist(),
             }
         ],
         "layout": {
             "title": {"text": "Field Intelligence Score Ranking (2025)"},
-            "xaxis": {"title": "FIS (0–100)", "range": [40, 105]},
+            "xaxis": {"title": "FIS (0–100)", "range": [35, 105]},
             "yaxis": {"autorange": "reversed"},
-            "margin": {"l": 100, "r": 40},
-            "annotations": [
-                {
-                    "x": 42,
-                    "y": -0.5,
-                    "xref": "x",
-                    "yref": "y",
-                    "text": "Axis starts at 40 to show spread",
-                    "showarrow": False,
-                    "font": {"size": 10, "color": "#888"},
-                }
-            ],
+            "margin": {"l": 100, "r": 60},
+            "annotations": annotations,
         },
     })
 
 
 def _build_soil_chart(df: pd.DataFrame) -> dict[str, Any]:
-    return _apply_theme({
-        "data": [
-            {"type": "bar", "x": df["field_label"].tolist(), "y": df["soil_ph"].fillna(0).round(2).tolist(), "name": "pH", "marker": {"color": "#d95f02"}},
-            {"type": "bar", "x": df["field_label"].tolist(), "y": df["soil_om_pct"].fillna(0).round(2).tolist(), "name": "Organic Matter (%)", "marker": {"color": "#1b9e77"}},
-        ],
-        "layout": {
-            "title": {"text": "Soil pH and Organic Matter by Field"},
-            "xaxis": {"title": "Field", "tickangle": -45},
-            "yaxis": {"title": "Value"},
-            "barmode": "group",
-            "legend": {"orientation": "h", "y": 1.08, "x": 0.5, "xanchor": "center", "bgcolor": "rgba(255,255,255,0.8)"},
-        },
-    })
+    """Two side-by-side panels: pH with 6.5 reference line; OM% with grower median."""
+    try:
+        from plotly.subplots import make_subplots
+        import plotly.graph_objects as go
+    except Exception as exc:
+        logger.warning("Plotly subplots unavailable: %s", exc)
+        return {}
+
+    d = df.sort_values("FIS", ascending=True)
+    labels = d["field_label"].tolist()
+    ph = d["soil_ph"].fillna(0).round(2).tolist()
+    om = d["soil_om_pct"].fillna(0).round(2).tolist()
+    om_median = float(d["soil_om_pct"].median()) if d["soil_om_pct"].notna().any() else 0.0
+
+    fig = make_subplots(rows=1, cols=2, subplot_titles=("Soil pH", "Soil Organic Matter (%)"))
+
+    fig.add_trace(go.Bar(x=labels, y=ph, marker_color="#7A9BB5", name="pH", showlegend=False), row=1, col=1)
+    fig.add_trace(go.Bar(x=labels, y=om, marker_color="#5B8DB8", name="OM %", showlegend=False), row=1, col=2)
+
+    # Reference lines
+    fig.add_hline(y=6.5, line_dash="dash", line_color="#C05B3F", annotation_text="optimum", row=1, col=1)
+    fig.add_hline(y=om_median, line_dash="dash", line_color="#2E7D32", annotation_text="grower median", row=1, col=2)
+
+    fig.update_layout(
+        title={"text": "Soil Properties by Field"},
+        margin={"t": 60, "b": 60},
+    )
+    fig.update_xaxes(tickangle=-45)
+    fig.update_yaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"])
+
+    fig_dict = fig.to_dict()
+    return _apply_theme(fig_dict)
 
 
 def _build_scatter(df: pd.DataFrame) -> dict[str, Any]:
-    # Bubble sizing with sizeref
     acreage = df["acreage"].fillna(0).tolist()
     max_acre = max(acreage) if acreage else 1
-    sizeref = 2.0 * max_acre / (40.0 ** 2)  # max marker ~40px
+    sizeref = 2.0 * max_acre / (40.0 ** 2)
     return _apply_theme({
         "data": [
             {
@@ -557,7 +653,7 @@ def _build_scatter(df: pd.DataFrame) -> dict[str, Any]:
                     "sizeref": sizeref,
                     "sizemin": 6,
                     "color": df["FIS"].tolist(),
-                    "colorscale": [[0.0, "#d73027"], [0.2, "#fc8d59"], [0.4, "#fee08b"], [0.6, "#d9ef8b"], [0.8, "#91cf60"], [1.0, "#1a9850"]],
+                    "colorscale": _fis_colorscale(),
                     "showscale": True,
                     "colorbar": {"title": "FIS", "x": 1.02, "thickness": 12},
                 },
@@ -569,17 +665,6 @@ def _build_scatter(df: pd.DataFrame) -> dict[str, Any]:
             "title": {"text": "NDVI vs Soil Organic Matter (2025)"},
             "xaxis": {"title": "Organic Matter (%)"},
             "yaxis": {"title": "Mean NDVI"},
-            "annotations": [
-                {
-                    "x": 0.5,
-                    "y": -0.18,
-                    "xref": "paper",
-                    "yref": "paper",
-                    "text": "Soil varies field-to-field while weather is county-scale, so soil is the actionable lever.",
-                    "showarrow": False,
-                    "font": {"size": 11, "color": "#666"},
-                }
-            ],
         },
     })
 
@@ -598,8 +683,10 @@ def generate_dashboard_html(
     total_fields = len(df)
     total_acres = df["acreage"].sum()
     avg_ndvi = df["ndvi_2025_mean"].mean()
-    total_rainfall = df["season_precip_in"].sum()
+    avg_rainfall = df["season_precip_in"].mean()
     avg_fis = df["FIS"].mean()
+    fis_min = int(df["FIS"].min())
+    fis_max = int(df["FIS"].max())
     county_name = str(gdf.iloc[0].get("county_name", "")) if not gdf.empty else ""
     state_fips = str(gdf.iloc[0].get("state_fips", "")) if not gdf.empty else ""
     state_name = {"31": "Nebraska", "19": "Iowa", "17": "Illinois"}.get(state_fips, "")
@@ -614,20 +701,38 @@ def generate_dashboard_html(
         weather_2024 = _process_weather_year(wdf, 2024)
 
     # Figures
+    threshold = _at_risk_threshold(df)
+    bar_ranking = _build_bar_ranking(df)
+    soil_chart = _build_soil_chart(df)
+    scatter = _build_scatter(df)
+    locator_map = _build_locator_map(df, gdf)
+    field_maps: list[dict[str, Any]] = []
+    for _, feat in gdf.iterrows():
+        field_id = str(feat["field_id"])
+        row = df[df["field_id"] == field_id]
+        if row.empty:
+            continue
+        mini = _build_field_mini_map(row.iloc[0], feat)
+        if mini:
+            field_maps.append(mini)
+    weather = _build_weather_figure(weather_2024, weather_2025)
+
     figs = {
-        "bar_ranking": _build_bar_ranking(df),
-        "soil_distribution": _build_soil_chart(df),
-        "scatter": _build_scatter(df),
-        "map": _build_map_figure(df, gdf),
-        "weather": _build_weather_figure(weather_2024, weather_2025),
+        "bar_ranking": bar_ranking,
+        "soil_distribution": soil_chart,
+        "scatter": scatter,
+        "locator_map": locator_map,
+        "field_maps": field_maps,
+        "weather": weather,
     }
     fig_json = json.dumps(figs, indent=2)
 
     # Methodology table rows
     meth_rows = ""
     for _, row in df.iterrows():
+        risk_cls = "at-risk" if _is_at_risk(int(row["FIS"]), threshold) else ""
         meth_rows += (
-            f"<tr><td>{row['field_label']}</td><td class='mono'>{row['field_id']}</td>"
+            f"<tr class='{risk_cls}'><td>{row['field_label']}</td><td class='mono'>{row['field_id']}</td>"
             f"<td>{row['V_raw_ndvi']:.3f}</td><td>{row['V_score']:.1f}</td>"
             f"<td>{row['S_pH_score']:.1f}</td><td>{row['S_OM_score']:.1f}</td>"
             f"<td>{row['S_drainage_score']:.1f}</td><td>{row['S_score']:.1f}</td>"
@@ -638,7 +743,8 @@ def generate_dashboard_html(
     # Field ID lookup table
     lookup_rows = ""
     for _, row in df.iterrows():
-        lookup_rows += f"<tr><td>{row['field_label']}</td><td class='mono'>{row['field_id']}</td><td>{row['acreage']:.1f} ac</td></tr>"
+        risk_cls = "at-risk" if _is_at_risk(int(row["FIS"]), threshold) else ""
+        lookup_rows += f"<tr class='{risk_cls}'><td>{row['field_label']}</td><td class='mono'>{row['field_id']}</td><td>{row['acreage']:.1f} ac</td></tr>"
 
     methodology_html = textwrap.dedent(f"""\
         <div class="methodology-box">
@@ -681,7 +787,7 @@ def generate_dashboard_html(
     narrative_intro = (
         f"This dashboard integrates 2025 growing-season data for <strong>{total_fields} fields</strong> "
         f"covering <strong>{total_acres:.1f} acres</strong> in {county_name}, {state_name}. "
-        f"The Field Intelligence Score (FIS) ranges from <strong>{int(df['FIS'].min())}</strong> to <strong>{int(df['FIS'].max())}</strong> "
+        f"The Field Intelligence Score (FIS) ranges from <strong>{fis_min}</strong> to <strong>{fis_max}</strong> "
         f"(median {median_fis:.0f}). The highest-scoring field is <strong>{top_field['field_label']}</strong> "
         f"(FIS {int(top_field['FIS'])}) — driven by strong vegetation health (NDVI {top_field['ndvi_2025_mean']:.3f}) "
         f"and favorable soil metrics. The lowest-scoring field is <strong>{bottom_field['field_label']}</strong> "
@@ -692,7 +798,7 @@ def generate_dashboard_html(
 
     narrative_weather = (
         f"Weather stress is computed from May–September precipitation and heat-day counts. "
-        f"Across this grower, season rainfall averages <strong>{df['season_precip_in'].mean():.1f} inches</strong>. "
+        f"Across this grower, season rainfall averages <strong>{avg_rainfall:.1f} inches</strong>. "
         f"Because NASA POWER data are county-scale (~0.5° resolution), all fields here share nearly identical weather, "
         f"so <em>within-grower</em> ranking is driven primarily by <strong>Vegetation Health (V)</strong> and <strong>Soil Quality (S)</strong>. "
         f"Weather stress (W) mainly differentiates growers across counties or states."
@@ -719,13 +825,28 @@ def generate_dashboard_html(
     generated_at = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
     def _kpi(title: str, value: str) -> str:
-        return f'<div class="kpi-card"><div class="kpi-value">{value}</div><div class="kpi-title">{title}</div></div>'
+        return f'<div class="kpi-card"><div class="kpi-label">{title}</div><div class="kpi-value">{value}</div></div>'
+
+    def _kpi_hero(value: str, delta: str) -> str:
+        return f'<div class="kpi-card kpi-hero"><div class="kpi-label">Avg Field Intelligence Score</div><div class="kpi-value">{value}</div><div class="kpi-delta">{delta}</div></div>'
 
     def _n(text: str) -> str:
         return f'<div class="narrative">{text}</div>'
 
-    def _sec(title: str, content: str) -> str:
-        return f'<section><h2>{title}</h2>{content}</section>'
+    def _sec(kicker: str, title: str, content: str) -> str:
+        return f'<section><div class="section-kicker">{kicker}</div><h2>{title}</h2>{content}</section>'
+
+    def _chart(container_id: str, caption: str = "") -> str:
+        cap = f'<div class="caption">{caption}</div>' if caption else ""
+        return f'<div id="{container_id}" style="width:100%;height:420px;"></div>{cap}'
+
+    def _chart_small(container_id: str, height: int = 200) -> str:
+        return f'<div id="{container_id}" style="width:100%;height:{height}px;"></div>'
+
+    # Build field map divs
+    field_map_divs = ""
+    for i in range(len(field_maps)):
+        field_map_divs += f'<div class="map-cell">{_chart_small(f"field-map-{i}", 220)}</div>\n'
 
     html = textwrap.dedent(f"""\
 <!DOCTYPE html>
@@ -737,78 +858,118 @@ def generate_dashboard_html(
 <script>{_get_plotly_js()}</script>
 <style>
 :root {{
-  --ag-green: #1E3D2B;
+  --deep-green: #1E3D2B;
   --accent: #2E7D32;
-  --bg: #F5F6F0;
+  --gold: #C79A3B;
+  --bg: #F7F5F0;
   --card: #FFFFFF;
   --text: #333333;
-  --muted: #666666;
-  --border: #E0E0E0;
-  --shadow: 0 2px 8px rgba(0,0,0,0.06);
+  --muted: #6B6960;
+  --border: rgba(0,0,0,0.08);
+  --shadow: 0 1px 4px rgba(0,0,0,0.06);
+  --cream: #FBF8F1;
+  --terracotta: #C05B3F;
 }}
 body {{ margin:0; padding:0; font-family:{THEME["font_family"]}; background:var(--bg); color:var(--text); line-height:1.6; overflow-x:hidden; }}
-.container {{ max-width:1140px; margin:0 auto; padding:16px; box-sizing:border-box; }}
-header {{ background:var(--card); border-bottom:3px solid var(--ag-green); padding:18px 20px; margin-bottom:20px; box-shadow:var(--shadow); border-radius:6px; }}
-header h1 {{ margin:0; font-size:20px; font-weight:600; color:var(--ag-green); }}
-header .meta {{ margin-top:4px; font-size:12px; color:var(--muted); }}
-header .purpose {{ margin-top:8px; font-size:13px; color:var(--text); max-width:800px; }}
-.kpi-row {{ display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; margin-bottom:20px; }}
-.kpi-card {{ background:var(--card); border:1px solid var(--border); border-radius:6px; padding:14px 10px; text-align:center; box-shadow:var(--shadow); height:120px; display:flex; flex-direction:column; justify-content:center; }}
-.kpi-value {{ font-size:22px; font-weight:700; color:var(--accent); }}
-.kpi-title {{ font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--muted); margin-top:6px; }}
-section {{ background:var(--card); border:1px solid var(--border); border-radius:6px; padding:16px; margin-bottom:20px; box-shadow:var(--shadow); }}
-section h2 {{ margin-top:0; font-size:15px; font-weight:600; color:var(--ag-green); border-bottom:2px solid var(--border); padding-bottom:8px; }}
-.narrative {{ background:#F0F4F0; border-left:4px solid var(--accent); padding:12px 14px; margin:12px 0; font-size:13px; }}
-.methodology-box {{ font-size:13px; }}
-.methodology-box ul {{ padding-left:18px; margin:8px 0; }}
-.methodology-box .caveat {{ background:#FFFBE6; border:1px solid #FFE58F; padding:8px 10px; border-radius:4px; margin:10px 0; font-size:12px; }}
-.table-wrap {{ overflow-x:auto; margin-top:12px; border:1px solid var(--border); border-radius:4px; }}
-table.component-table {{ width:100%; border-collapse:collapse; font-size:11px; min-width:680px; }}
-table.component-table th, table.component-table td {{ border:1px solid var(--border); padding:5px 6px; text-align:center; }}
-table.component-table th {{ background:#F0F0F0; font-weight:600; color:var(--ag-green); }}
-table.component-table td.mono {{ font-family:monospace; font-size:10px; color:var(--muted); }}
-.caption {{ font-size:12px; color:var(--muted); margin-top:6px; }}
-.chart-grid {{ display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; margin-bottom:20px; }}
+.container {{ max-width:1200px; margin:0 auto; padding:24px; box-sizing:border-box; }}
+
+/* Header */
+header {{ background:var(--deep-green); color:#F7F5F0; padding:28px 32px; border-bottom:3px solid var(--gold); }}
+header h1 {{ margin:0; font-size:28px; font-weight:600; letter-spacing:-0.3px; }}
+header .meta {{ margin-top:6px; font-size:13.5px; color:rgba(247,245,240,0.75); }}
+header .purpose {{ margin-top:10px; font-size:14px; color:rgba(247,245,240,0.9); max-width:800px; line-height:1.5; }}
+
+/* KPI row */
+.kpi-row {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:16px; margin:24px 0; }}
+.kpi-card {{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px 14px; text-align:center; box-shadow:var(--shadow); display:flex; flex-direction:column; justify-content:center; min-height:110px; }}
+.kpi-label {{ font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); margin-bottom:6px; }}
+.kpi-value {{ font-size:32px; font-weight:700; color:var(--deep-green); font-variant-numeric: tabular-nums; line-height:1.1; }}
+.kpi-delta {{ font-size:12px; color:var(--muted); margin-top:6px; }}
+.kpi-hero {{ background:var(--deep-green); border:none; }}
+.kpi-hero .kpi-label {{ color:rgba(247,245,240,0.75); }}
+.kpi-hero .kpi-value {{ color:#F7F5F0; }}
+.kpi-hero .kpi-delta {{ color:rgba(247,245,240,0.7); }}
+
+/* Sections */
+section {{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:24px; margin-bottom:20px; box-shadow:var(--shadow); }}
+.section-kicker {{ font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--gold); font-weight:600; margin-bottom:6px; }}
+section h2 {{ margin:0 0 14px 0; font-size:18px; font-weight:600; color:var(--deep-green); }}
+
+/* Narrative callouts */
+.narrative {{ border-left:3px solid var(--gold); background:var(--cream); padding:14px 16px; margin:14px 0; font-size:14px; color:var(--text); line-height:1.55; }}
+
+/* Captions */
+.caption {{ font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.5; }}
+
+/* Chart grids */
+.chart-grid {{ display:grid; grid-template-columns:repeat(2, 1fr); gap:20px; margin-bottom:20px; }}
 .chart-grid section {{ margin-bottom:0; }}
-@media (max-width:800px) {{
-  .kpi-row {{ grid-template-columns:repeat(2, 1fr); }}
+
+/* Map grid */
+.map-grid {{ display:grid; grid-template-columns:repeat(5, 1fr); gap:12px; margin-top:12px; }}
+.map-cell {{ border:1px solid var(--border); border-radius:8px; overflow:hidden; background:#F7F5F0; }}
+.map-locator-wrap {{ margin-bottom:16px; max-width:520px; }}
+
+/* Tables */
+.table-wrap {{ overflow-x:auto; margin-top:12px; border:1px solid var(--border); border-radius:8px; }}
+table.component-table {{ width:100%; border-collapse:collapse; font-size:12px; min-width:720px; font-variant-numeric: tabular-nums; }}
+table.component-table th, table.component-table td {{ border:1px solid var(--border); padding:6px 8px; text-align:center; }}
+table.component-table th {{ background:#F7F5F0; font-weight:600; color:var(--deep-green); }}
+table.component-table td.mono {{ font-family:monospace; font-size:10.5px; color:var(--muted); }}
+tr.at-risk td:first-child {{ border-left:3px solid var(--terracotta); }}
+
+/* Methodology */
+.methodology-box {{ font-size:14px; }}
+.methodology-box ul {{ padding-left:20px; margin:10px 0; }}
+.methodology-box .caveat {{ background:#FFFBE6; border:1px solid #FFE58F; padding:10px 12px; border-radius:6px; margin:12px 0; font-size:12.5px; }}
+
+/* Responsive */
+@media (max-width:900px) {{
   .chart-grid {{ grid-template-columns:1fr; }}
+  .map-grid {{ grid-template-columns:repeat(3, 1fr); }}
+  header {{ padding:20px 24px; }}
+  header h1 {{ font-size:22px; }}
 }}
-@media (max-width:500px) {{
-  .kpi-row {{ grid-template-columns:1fr; }}
+@media (max-width:600px) {{
+  .map-grid {{ grid-template-columns:repeat(2, 1fr); }}
+  .container {{ padding:16px; }}
+  section {{ padding:16px; }}
+}}
+@media (max-width:400px) {{
+  .map-grid {{ grid-template-columns:1fr; }}
 }}
 </style>
 </head>
 <body>
 <div class="container">
 <header>
-  <h1>{grower_slug.replace('-', ' ').title()} — Row Crop Intelligence Dashboard</h1>
+  <h1>{grower_slug.replace('-', ' ').title()}</h1>
   <div class="meta">{county_name}, {state_name} &nbsp;|&nbsp; Generated {generated_at}</div>
   <div class="purpose">{purpose}</div>
 </header>
 
 <div class="kpi-row">
-  {_kpi("Avg FIS", f"{avg_fis:.0f}")}
+  {_kpi_hero(f"{avg_fis:.0f}", f"Range {fis_min}–{fis_max} across {total_fields} fields")}
   {_kpi("Total Fields", str(total_fields))}
   {_kpi("Total Acreage", f"{total_acres:.1f} ac")}
   {_kpi("Avg NDVI (2025)", f"{avg_ndvi:.3f}")}
-  {_kpi("Season Rainfall", f"{total_rainfall:.1f} in")}
+  {_kpi("Season Rainfall", f"{avg_rainfall:.1f} in")}
 </div>
 
-{_sec("Overview", _n(narrative_intro))}
+{_sec("OVERVIEW", "Dashboard Summary", _n(narrative_intro))}
 
-{_sec("Field Ranking by Intelligence Score", '<div id="bar-chart" style="width:100%;height:420px;"></div>' + _n("Fields are ranked by the composite Field Intelligence Score. Color indicates score band (red = low, green = high). Axis starts at 40 to emphasize spread."))}
+{_sec("RANKING", "Field Intelligence Score Ranking", _chart("bar-chart", "Fields ranked low-to-high. Bottom-three carry an ⚠ at-risk badge. Bars use a one-hue green sequential scale (light = lower, dark = higher). Axis starts at 35 to show spread."))}
 
 <div class="chart-grid">
-{_sec("Soil Property Distribution", '<div id="soil-chart" style="width:100%;height:420px;"></div>' + _n("pH and organic matter are two of the most actionable soil metrics. Optimum pH is ~6.5; OM builds long-term resilience."))}
-{_sec("NDVI vs Soil Organic Matter", '<div id="scatter-chart" style="width:100%;height:420px;"></div>' + _n("Soil varies field-to-field while weather is county-scale, so soil is the actionable lever."))}
+{_sec("SOIL", "Soil Properties", _chart("soil-chart", "pH reference line at 6.5 (optimum for corn/soy). OM median line shows grower average. Same field order as FIS ranking."))}
+{_sec("RELATIONSHIP", "NDVI vs Soil Organic Matter", _chart("scatter-chart", "Bubble size = acreage. Color = FIS via one-hue green ramp. Soil varies field-to-field while weather is county-scale, so soil is the actionable lever."))}
 </div>
 
-{_sec("Geospatial View", '<div id="map-chart" style="width:100%;height:480px;"></div>' + '<div class="caption">CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass. Fields colored by FIS (green = high, red = low).</div>' + _n("The map reveals spatial clustering: neighboring fields often share similar scores because soil parent material and drainage patterns are landscape-driven."))}
+{_sec("MAP", "Geospatial View", '<div class="map-locator-wrap">' + _chart_small("locator-map", 320) + '</div>' + '<div class="map-grid">' + field_map_divs + '</div>' + '<div class="caption">CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass. Each panel shows one field zoomed to its own extent; the locator above preserves relative geography. Fields colored by FIS via one-hue green ramp.</div>' + _n("The map reveals spatial clustering: neighboring fields often share similar scores because soil parent material and drainage patterns are landscape-driven."))}
 
-{_sec("Weather & Climate", '<div id="weather-chart" style="width:100%;height:520px;"></div>' + _n(narrative_weather))}
+{_sec("WEATHER", "Weather & Climate", _chart("weather-chart", narrative_weather))}
 
-{_sec("Soil, Sustainability & Methodology", methodology_html + _n(narrative_soil) + _n(narrative_action))}
+{_sec("METHOD", "Soil, Sustainability & Methodology", methodology_html + _n(narrative_soil) + _n(narrative_action))}
 
 </div>
 <script>
@@ -825,7 +986,12 @@ function safePlot(id, fig) {{
 safePlot('bar-chart', FIGS.bar_ranking);
 safePlot('soil-chart', FIGS.soil_distribution);
 safePlot('scatter-chart', FIGS.scatter);
-safePlot('map-chart', FIGS.map);
+safePlot('locator-map', FIGS.locator_map);
+if (FIGS.field_maps) {{
+  FIGS.field_maps.forEach(function(fig, i) {{
+    safePlot('field-map-' + i, fig);
+  }});
+}}
 safePlot('weather-chart', FIGS.weather);
 </script>
 </body>
