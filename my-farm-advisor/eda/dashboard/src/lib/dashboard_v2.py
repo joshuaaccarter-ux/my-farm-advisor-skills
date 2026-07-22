@@ -313,25 +313,66 @@ def _build_map_figure(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
     return {"data": traces, "layout": layout}
 
 
-def _build_weather_figure(weather_json: dict[str, Any]) -> dict[str, Any]:
-    if not weather_json:
+def _process_weather_year(wdf: pd.DataFrame, year: int) -> dict[str, Any]:
+    wdf = wdf.copy()
+    wdf = wdf[(wdf["date"] >= pd.Timestamp(year=year, month=5, day=1)) &
+              (wdf["date"] <= pd.Timestamp(year=year, month=9, day=30))]
+    if wdf.empty:
         return {}
-    dates = weather_json["dates"]
+    wdf["gdd"] = ((wdf["T2M_MAX"] + wdf["T2M_MIN"]) / 2.0 - GDD_BASE_C).clip(lower=0.0)
+    wdf["cum_gdd"] = wdf["gdd"].cumsum()
+    wdf["precip_in"] = wdf["PRECTOTCORR"] * 0.0393701
     return {
-        "data": [
-            {"type": "bar", "x": dates, "y": weather_json["precip"], "name": "Precip (in)", "marker": {"color": "#3182bd"}, "yaxis": "y"},
-            {"type": "scatter", "mode": "lines", "x": dates, "y": weather_json["tmax"], "name": "TMAX (°C)", "line": {"color": "#d73027"}, "yaxis": "y2"},
-            {"type": "scatter", "mode": "lines", "x": dates, "y": weather_json["tmin"], "name": "TMIN (°C)", "line": {"color": "#4575b4"}, "yaxis": "y2"},
-            {"type": "scatter", "mode": "lines", "x": dates, "y": weather_json["cum_gdd"], "name": "Cum GDD", "line": {"color": "#2ca02c", "dash": "dash"}, "yaxis": "y3"},
-        ],
+        "dates": wdf["date"].dt.strftime("%Y-%m-%d").tolist(),
+        "tmax": wdf["T2M_MAX"].round(2).tolist(),
+        "tmin": wdf["T2M_MIN"].round(2).tolist(),
+        "precip": wdf["precip_in"].round(2).tolist(),
+        "cum_gdd": wdf["cum_gdd"].round(1).tolist(),
+    }
+
+
+def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, Any]) -> dict[str, Any]:
+    traces: list[dict[str, Any]] = []
+    visible_2025 = [True] * 4 + [False] * 4
+    visible_2024 = [False] * 4 + [True] * 4
+    years_data = [("2025", weather_2025), ("2024", weather_2024)]
+    for year_label, data in years_data:
+        if not data:
+            continue
+        dates = data["dates"]
+        suffix = f" ({year_label})"
+        traces.append({"type": "bar", "x": dates, "y": data["precip"], "name": f"Precip{suffix}", "marker": {"color": "#3182bd"}, "yaxis": "y", "visible": year_label == "2025"})
+        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["tmax"], "name": f"TMAX{suffix}", "line": {"color": "#d73027"}, "yaxis": "y2", "visible": year_label == "2025"})
+        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["tmin"], "name": f"TMIN{suffix}", "line": {"color": "#4575b4"}, "yaxis": "y2", "visible": year_label == "2025"})
+        traces.append({"type": "scatter", "mode": "lines", "x": dates, "y": data["cum_gdd"], "name": f"Cum GDD{suffix}", "line": {"color": "#2ca02c", "dash": "dash"}, "yaxis": "y3", "visible": year_label == "2025"})
+    if not traces:
+        return {}
+    return {
+        "data": traces,
         "layout": {
-            "title": {"text": "2025 Growing Season Weather & GDD (base 10°C / 50°F)"},
+            "title": {"text": "Growing Season Weather & GDD (base 10°C / 50°F)"},
             "xaxis": {"title": "Date", "domain": [0, 1]},
             "yaxis": {"title": "Precip (in)", "side": "left", "domain": [0, 0.28]},
             "yaxis2": {"title": "Temp (°C)", "overlaying": "y", "side": "right", "domain": [0.35, 0.62]},
             "yaxis3": {"title": "Cum GDD", "overlaying": "y", "side": "right", "anchor": "free", "position": 0.95, "domain": [0.70, 1]},
             "legend": {"x": 0.01, "y": 0.99, "bgcolor": "rgba(255,255,255,0.8)"},
-            "margin": {"t": 50},
+            "margin": {"t": 80},
+            "updatemenus": [
+                {
+                    "type": "buttons",
+                    "direction": "left",
+                    "buttons": [
+                        {"label": "2025", "method": "restyle", "args": [{"visible": visible_2025}]},
+                        {"label": "2024", "method": "restyle", "args": [{"visible": visible_2024}]},
+                    ],
+                    "pad": {"r": 10, "t": 10},
+                    "showactive": True,
+                    "x": 0.1,
+                    "xanchor": "left",
+                    "y": 1.15,
+                    "yanchor": "top",
+                }
+            ] if weather_2024 and weather_2025 else [],
         },
     }
 
@@ -425,24 +466,14 @@ def generate_dashboard_html(
     state_fips = str(gdf.iloc[0].get("state_fips", "")) if not gdf.empty else ""
     state_name = {"31": "Nebraska", "19": "Iowa", "17": "Illinois"}.get(state_fips, "")
 
-    # Weather JSON
+    # Weather JSON for both 2024 and 2025
     first_field = list(daily_weather.keys())[0] if daily_weather else None
-    weather_json: dict[str, Any] = {}
+    weather_2024: dict[str, Any] = {}
+    weather_2025: dict[str, Any] = {}
     if first_field:
         wdf = daily_weather[first_field].copy()
-        wdf = wdf[(wdf["date"] >= pd.Timestamp(year=2025, month=5, day=1)) &
-                  (wdf["date"] <= pd.Timestamp(year=2025, month=9, day=30))]
-        if not wdf.empty:
-            wdf["gdd"] = ((wdf["T2M_MAX"] + wdf["T2M_MIN"]) / 2.0 - GDD_BASE_C).clip(lower=0.0)
-            wdf["cum_gdd"] = wdf["gdd"].cumsum()
-            wdf["precip_in"] = wdf["PRECTOTCORR"] * 0.0393701
-            weather_json = {
-                "dates": wdf["date"].dt.strftime("%Y-%m-%d").tolist(),
-                "tmax": wdf["T2M_MAX"].round(2).tolist(),
-                "tmin": wdf["T2M_MIN"].round(2).tolist(),
-                "precip": wdf["precip_in"].round(2).tolist(),
-                "cum_gdd": wdf["cum_gdd"].round(1).tolist(),
-            }
+        weather_2025 = _process_weather_year(wdf, 2025)
+        weather_2024 = _process_weather_year(wdf, 2024)
 
     # Figures
     figs = {
@@ -450,7 +481,7 @@ def generate_dashboard_html(
         "soil_distribution": _build_soil_chart(df),
         "scatter": _build_scatter(df),
         "map": _build_map_figure(df, gdf),
-        "weather": _build_weather_figure(weather_json),
+        "weather": _build_weather_figure(weather_2024, weather_2025),
     }
     fig_json = json.dumps(figs, indent=2)
 
