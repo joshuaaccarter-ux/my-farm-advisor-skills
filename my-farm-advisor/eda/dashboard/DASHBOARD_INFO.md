@@ -54,7 +54,7 @@ Three sub-scores (points version, max 100 total):
 
 ### W — Weather Stress (25%)
 - **Precipitation deficit (50 pts):** Target 20 inches May–Sep. `max(0, 50 − (deficit/20) × 50)`.
-- **Heat stress (50 pts):** Days with TMAX > 32°C. Default threshold = 10 days; auto-calibrated to 20 days if all fields in a grower exceed 10 days.
+- **Heat stress (50 pts):** Days with TMAX > 32°C. Linear scale from 50 pts at 0 days down to 0 pts at 60 days: `max(0, 50 × (1 − days/60))`. This global scale spreads scores across the full dataset (Iowa ~6 days → ~45 pts, Illinois ~30 → ~25 pts, Nebraska ~48 → ~10 pts).
 
 ### Calibration note
 Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30, Nebraska ~48). Because weather is county-scale, all fields within a grower share identical W scores. The dashboard honestly states this in the methodology caveat.
@@ -62,18 +62,18 @@ Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30
 ## 5. Analytical Interpretation of Actual Results
 
 ### Illinois (McLean County)
-- **FIS range:** 58–75 (median ~66). Top field: `osm-48250603` (FIS 75, NDVI 0.400, strong S score 69.7). Bottom field: `osm-1022540658` (FIS 58, limited by lower NDVI 0.235 and drainage).
-- **Pattern:** NDVI is the main differentiator. Soil scores are relatively tight (64–92), so canopy health drives rank order.
+- **FIS range:** 66–82 (median ~74). Top field: Field 01 / `osm-48250603` (FIS 82, NDVI 0.400). Bottom field: Field 10 / `osm-1022540658` (FIS 66, limited by lower NDVI 0.235 and drainage).
+- **Pattern:** NDVI is the main differentiator. Soil scores are relatively tight (64–92), so canopy health drives rank order. Heat stress is moderate (~23–30 days >32°C), giving ~25–31 W_heat pts.
 - **Action:** Fields with NDVI below 0.25 should be checked for compaction, drainage issues, or nutrient gaps.
 
 ### Iowa (Kossuth County)
-- **FIS range:** 68–87 (median ~75). Top field: `osm-1360326397` (FIS 87, NDVI 0.350, S score 83.2). Bottom field: `osm-1360386524` (FIS 68, NDVI 0.255).
-- **Pattern:** Iowa shows the highest average FIS. Cooler summers (fewer heat days) and adequate precipitation reduce weather stress. OM is consistently high across fields.
+- **FIS range:** 74–93 (median ~79). Top field: Field 07 / `osm-1360326397` (FIS 93, NDVI 0.350, S score 83.2). Bottom field: Field 08 / `osm-1360386524` (FIS 74, NDVI 0.255).
+- **Pattern:** Iowa shows the highest average FIS. Cooler summers (~6 days >32°C, giving ~45 W_heat pts) and adequate precipitation reduce weather stress. OM is consistently high across fields.
 - **Action:** Maintain current soil-building practices; the main upside is pushing NDVI on lower-performing fields through varietal or fertility adjustments.
 
 ### Nebraska (Dawson County)
-- **FIS range:** 57–80 (median ~66). Top field: `osm-935633670` (FIS 80, NDVI 0.566, best in dataset). Bottom field: `osm-987492197` (FIS 57, limited by low S score 47.2 due to poor pH and drainage).
-- **Pattern:** Nebraska has the highest raw NDVI values (irrigation effect) but also the widest soil-quality spread. The top field’s NDVI is exceptional; the bottom field is constrained by soil, not weather.
+- **FIS range:** 62–84 (median ~71). Top field: Field 07 / `osm-935633670` (FIS 84, NDVI 0.566, best in dataset). Bottom field: Field 04 / `osm-987492197` (FIS 62, limited by low S score 47.2 due to poor pH and drainage).
+- **Pattern:** Nebraska has the highest raw NDVI values (irrigation effect) but also the widest soil-quality spread. The top field’s NDVI is exceptional; the bottom field is constrained by soil, not weather. Heat stress is high (~39–48 days >32°C, giving ~10–17 W_heat pts).
 - **Action:** Soil amendments (lime for pH, drainage improvements) on low-S fields could raise FIS by 10+ points.
 
 ## 6. AI Usage
