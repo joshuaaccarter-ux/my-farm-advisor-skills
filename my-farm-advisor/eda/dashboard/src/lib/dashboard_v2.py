@@ -336,7 +336,8 @@ def _is_at_risk(fis: int, threshold: int) -> bool:
 # Chart builders
 # ---------------------------------------------------------------------------
 def _build_offline_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
-    """Offline fallback: unified field boundary map on plain cartesian axes (no tiles)."""
+    """Offline fallback: unified field boundary map on plain cartesian axes (no tiles).
+    White polygon casings + centroid dots/labels for visibility at any zoom."""
     traces: list[dict[str, Any]] = []
     all_lats: list[float] = []
     all_lons: list[float] = []
@@ -354,15 +355,17 @@ def _build_offline_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any
             geoms = list(geom.geoms)
         else:
             continue
+        centroid = geom.centroid
+        cent_lat, cent_lon = centroid.y, centroid.x
+        label = str(row["field_label"])
+        ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
+        acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
+        crop = str(row["dominant_crop"])
         for poly in geoms:
             lons = [c[0] for c in poly.exterior.coords]
             lats = [c[1] for c in poly.exterior.coords]
             all_lats.extend(lats)
             all_lons.extend(lons)
-            label = str(row["field_label"])
-            ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
-            acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
-            crop = str(row["dominant_crop"])
             traces.append({
                 "type": "scatter",
                 "x": lons,
@@ -370,12 +373,29 @@ def _build_offline_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any
                 "mode": "lines",
                 "fill": "toself",
                 "fillcolor": _fis_color(fis),
-                "line": {"width": 2, "color": "#1E3D2B"},
+                "line": {"width": 2, "color": "#FFFFFF"},
                 "name": label,
                 "text": f"{label}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
                 "hoverinfo": "text",
                 "showlegend": False,
             })
+        # Centroid marker with label
+        traces.append({
+            "type": "scatter",
+            "x": [cent_lon],
+            "y": [cent_lat],
+            "mode": "markers+text",
+            "marker": {
+                "size": 14,
+                "color": _fis_color_solid(fis),
+                "line": {"width": 1.5, "color": "#FFFFFF"},
+            },
+            "text": [label],
+            "textposition": "top center",
+            "textfont": {"size": 10, "color": "#1E3D2B", "family": "system-ui, sans-serif"},
+            "hoverinfo": "skip",
+            "showlegend": False,
+        })
     if not traces or not all_lats:
         return {}
     pad = 0.15
@@ -405,7 +425,8 @@ def _build_offline_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any
 
 
 def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]:
-    """Online map using Plotly scattermap (MapLibre) with Esri satellite tiles."""
+    """Online map using Plotly scattermap (MapLibre) with Esri satellite tiles.
+    Polygon fills + centroid markers + labels so fields are visible at any zoom."""
     traces: list[dict[str, Any]] = []
     all_lats: list[float] = []
     all_lons: list[float] = []
@@ -423,15 +444,17 @@ def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
             geoms = list(geom.geoms)
         else:
             continue
+        centroid = geom.centroid
+        cent_lat, cent_lon = centroid.y, centroid.x
+        label = str(row["field_label"])
+        ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
+        acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
+        crop = str(row["dominant_crop"])
         for poly in geoms:
             lons = [c[0] for c in poly.exterior.coords]
             lats = [c[1] for c in poly.exterior.coords]
             all_lats.extend(lats)
             all_lons.extend(lons)
-            label = str(row["field_label"])
-            ndvi = round(float(row["ndvi_2025_mean"]), 3) if pd.notna(row.get("ndvi_2025_mean")) else "N/A"
-            acres = round(float(row["acreage"]), 1) if pd.notna(row.get("acreage")) else "N/A"
-            crop = str(row["dominant_crop"])
             traces.append({
                 "type": "scattermap",
                 "lat": lats,
@@ -439,12 +462,30 @@ def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
                 "mode": "lines",
                 "fill": "toself",
                 "fillcolor": _fis_color(fis, alpha=0.65),
-                "line": {"width": 2, "color": "#1E3D2B"},
+                "line": {"width": 2, "color": "#FFFFFF"},
                 "name": label,
                 "text": f"{label}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
                 "hoverinfo": "text",
                 "showlegend": False,
+                "below": "",  # draw below any labels but above the raster base
             })
+        # Centroid marker + number label — always visible regardless of zoom
+        traces.append({
+            "type": "scattermap",
+            "lat": [cent_lat],
+            "lon": [cent_lon],
+            "mode": "markers+text",
+            "marker": {
+                "size": 16,
+                "color": _fis_color_solid(fis),
+                "opacity": 0.95,
+            },
+            "text": [label.replace("Field ", "")],
+            "textposition": "middle center",
+            "textfont": {"size": 9, "color": "#1E3D2B", "family": "system-ui, sans-serif"},
+            "hoverinfo": "skip",
+            "showlegend": False,
+        })
     if not traces or not all_lats:
         return {}
 
@@ -470,13 +511,13 @@ def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
     }
 
     layout = {
-        "title": {"text": "Farm Map — Satellite View"},
+        "title": {"text": "Farm Map — Satellite View", "y": 0.98, "yanchor": "top"},
         "map": {
             "style": _ESRI_STYLE,
             "center": {"lat": center_lat, "lon": center_lon},
             "zoom": zoom,
         },
-        "margin": {"r": 0, "t": 40, "l": 0, "b": 0},
+        "margin": {"r": 0, "t": 50, "l": 0, "b": 0},
         "showlegend": False,
         "updatemenus": [
             {
@@ -494,12 +535,16 @@ def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
                         "args": [{"map.style": "open-street-map"}],
                     },
                 ],
-                "pad": {"r": 10, "t": 10},
+                "pad": {"r": 12, "t": 12},
                 "showactive": True,
-                "x": 0.99,
+                "x": 1.0,
                 "xanchor": "right",
-                "y": 1.02,
+                "y": 1.0,
                 "yanchor": "top",
+                "font": {"size": 11, "family": "system-ui, sans-serif"},
+                "bgcolor": "rgba(255,255,255,0.92)",
+                "bordercolor": "rgba(0,0,0,0.08)",
+                "borderwidth": 1,
             }
         ],
     }
@@ -646,12 +691,16 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
                     {"label": "2025", "method": "restyle", "args": [{"visible": visible_2025}]},
                     {"label": "2024", "method": "restyle", "args": [{"visible": visible_2024}]},
                 ],
-                "pad": {"r": 10, "t": 10},
+                "pad": {"r": 12, "t": 8},
                 "showactive": True,
-                "x": 0.99,
+                "x": 1.0,
                 "xanchor": "right",
-                "y": 1.18,
+                "y": 1.0,
                 "yanchor": "top",
+                "font": {"size": 11, "family": "system-ui, sans-serif"},
+                "bgcolor": "rgba(255,255,255,0.92)",
+                "bordercolor": "rgba(0,0,0,0.08)",
+                "borderwidth": 1,
             }]
         )
 
@@ -673,19 +722,18 @@ def _build_bar_ranking(df: pd.DataFrame) -> dict[str, Any]:
     fis = d["FIS"].tolist()
     colors = [_fis_color_solid(int(v)) for v in fis]
     threshold = _at_risk_threshold(df)
-    annotations: list[dict[str, Any]] = []
-    for i, (_, row) in enumerate(d.iterrows()):
-        if _is_at_risk(int(row["FIS"]), threshold):
-            annotations.append({
-                "x": 38,
-                "y": row["field_label"],
-                "xref": "x",
-                "yref": "y",
-                "text": "⚠ at risk",
-                "showarrow": False,
-                "font": {"size": 10, "color": TERRACOTTA},
-                "xanchor": "right",
-            })
+    # Inline at-risk encoding: tick labels get ⚠ prefix; bar text gets terracotta suffix
+    ticktext: list[str] = []
+    bartext: list[str] = []
+    for _, row in d.iterrows():
+        label = str(row["field_label"])
+        val = int(row["FIS"])
+        if _is_at_risk(val, threshold):
+            ticktext.append(f"⚠ {label}")
+            bartext.append(f'FIS {val}<span style="color:{TERRACOTTA}"> · at risk</span>')
+        else:
+            ticktext.append(label)
+            bartext.append(f"FIS {val}")
     return _apply_theme({
         "data": [
             {
@@ -694,7 +742,7 @@ def _build_bar_ranking(df: pd.DataFrame) -> dict[str, Any]:
                 "y": fields,
                 "x": fis,
                 "marker": {"color": colors},
-                "text": [f"FIS {v}" for v in fis],
+                "text": bartext,
                 "textposition": "outside",
                 "hovertemplate": "%{y}<br>FIS: %{x}<br>NDVI: %{customdata:.3f}<extra></extra>",
                 "customdata": d["ndvi_2025_mean"].fillna(0).round(3).tolist(),
@@ -703,15 +751,20 @@ def _build_bar_ranking(df: pd.DataFrame) -> dict[str, Any]:
         "layout": {
             "title": {"text": "Field Intelligence Score Ranking (2025)"},
             "xaxis": {"title": "FIS (0–100)", "range": [35, 105]},
-            "yaxis": {"autorange": "reversed"},
-            "margin": {"l": 100, "r": 60},
-            "annotations": annotations,
+            "yaxis": {
+                "autorange": "reversed",
+                "tickmode": "array",
+                "tickvals": fields,
+                "ticktext": ticktext,
+            },
+            "margin": {"l": 110, "r": 60},
         },
     })
 
 
 def _build_soil_chart(df: pd.DataFrame) -> dict[str, Any]:
-    """Two side-by-side panels: pH with 6.5 reference line; OM% with grower median."""
+    """Two side-by-side horizontal-bar panels: pH with 6.5 ref line; OM% with grower median.
+    Same field order as FIS ranking (low-to-high) to ease comparison."""
     try:
         from plotly.subplots import make_subplots
         import plotly.graph_objects as go
@@ -725,20 +778,33 @@ def _build_soil_chart(df: pd.DataFrame) -> dict[str, Any]:
     om = d["soil_om_pct"].fillna(0).round(2).tolist()
     om_median = float(d["soil_om_pct"].median()) if d["soil_om_pct"].notna().any() else 0.0
 
-    fig = make_subplots(rows=1, cols=2, subplot_titles=("Soil pH", "Soil Organic Matter (%)"))
+    fig = make_subplots(
+        rows=1, cols=2,
+        subplot_titles=("Soil pH", "Soil Organic Matter (%)"),
+        horizontal_spacing=0.12,
+    )
 
-    fig.add_trace(go.Bar(x=labels, y=ph, marker_color="#7A9BB5", name="pH", showlegend=False), row=1, col=1)
-    fig.add_trace(go.Bar(x=labels, y=om, marker_color="#5B8DB8", name="OM %", showlegend=False), row=1, col=2)
+    # Horizontal bars: y = field labels, x = value
+    fig.add_trace(
+        go.Bar(y=labels, x=ph, orientation="h", marker_color="#7A9BB5", name="pH", showlegend=False),
+        row=1, col=1,
+    )
+    fig.add_trace(
+        go.Bar(y=labels, x=om, orientation="h", marker_color="#5B8DB8", name="OM %", showlegend=False),
+        row=1, col=2,
+    )
 
-    # Reference lines
-    fig.add_hline(y=6.5, line_dash="dash", line_color="#C05B3F", annotation_text="optimum", row=1, col=1)
-    fig.add_hline(y=om_median, line_dash="dash", line_color="#2E7D32", annotation_text="grower median", row=1, col=2)
+    # Reference lines now vertical (x = value)
+    fig.add_vline(x=6.5, line_dash="dash", line_color="#C05B3F", annotation_text="optimum", row=1, col=1)
+    fig.add_vline(x=om_median, line_dash="dash", line_color="#2E7D32", annotation_text="grower median", row=1, col=2)
 
     fig.update_layout(
         title={"text": "Soil Properties by Field"},
-        margin={"t": 60, "b": 60},
+        margin={"t": 60, "b": 40, "l": 80, "r": 40},
+        yaxis={"autorange": "reversed"},
+        yaxis2={"autorange": "reversed"},
     )
-    fig.update_xaxes(tickangle=-45)
+    fig.update_xaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"])
     fig.update_yaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"])
 
     fig_dict = fig.to_dict()
@@ -1089,11 +1155,12 @@ tr.at-risk td:first-child {{ border-left:3px solid var(--terracotta); }}
 </div>
 <script>
 var FIGS = {fig_json};
-function safePlot(id, fig) {{
+function safePlot(id, fig, cfg) {{
   var el = document.getElementById(id);
   if (!el) return;
   if (fig && fig.data && fig.data.length > 0) {{
-    Plotly.newPlot(id, fig.data, fig.layout, {{responsive:true}});
+    var config = Object.assign({{responsive:true}}, cfg || {{}});
+    Plotly.newPlot(id, fig.data, fig.layout, config);
   }} else {{
     el.innerHTML = '<div style="padding:20px;color:#888;">Chart data unavailable.</div>';
   }}
@@ -1130,11 +1197,11 @@ safePlot('weather-chart', FIGS.weather);
   if (isOnline && FIGS.online_map && FIGS.online_map.data && FIGS.online_map.data.length > 0) {{
     if (onlineWrap) onlineWrap.style.display = '';
     if (offlineWrap) offlineWrap.style.display = 'none';
-    safePlot('online-map', FIGS.online_map);
+    safePlot('online-map', FIGS.online_map, {{scrollZoom:false}});
   }} else {{
     if (onlineWrap) onlineWrap.style.display = 'none';
     if (offlineWrap) offlineWrap.style.display = '';
-    safePlot('offline-map', FIGS.offline_map);
+    safePlot('offline-map', FIGS.offline_map, {{scrollZoom:false}});
   }}
 }})();
 </script>

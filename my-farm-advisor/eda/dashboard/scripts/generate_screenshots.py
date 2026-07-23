@@ -45,12 +45,12 @@ def main() -> int:
         _save(_build_soil_chart(df), OUT_DIR / f"{grower}_soil.png")
         _save(_build_scatter(df), OUT_DIR / f"{grower}_scatter.png")
 
-        # Map screenshots: load boundaries and generate both offline and online variants
+        # Map screenshots: load boundaries and generate offline variant
+        # Online map (scattermap with custom tiles) cannot be rendered by Kaleido; skip it
         boundary_path = DATA_ROOT / "growers" / grower / "farms" / f"{grower}-farm" / "boundary" / "field_boundaries.geojson"
         if boundary_path.exists():
             gdf = gpd.read_file(boundary_path)
             _save(_build_offline_map(df, gdf), OUT_DIR / f"{grower}_map_offline.png", width=1200, height=640)
-            _save(_build_online_map(df, gdf), OUT_DIR / f"{grower}_map_online.png", width=1200, height=640)
         else:
             print(f"  Warning: no boundaries for {grower}, skipping map screenshots")
 
