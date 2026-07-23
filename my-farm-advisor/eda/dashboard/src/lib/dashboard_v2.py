@@ -298,27 +298,27 @@ def _apply_theme(fig_dict: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Color system — one-hue sequential green ramp
+# Color system — one-hue sequential amber ramp (fixed 0–100, all growers)
 # ---------------------------------------------------------------------------
-def _fis_color(fis: int) -> str:
-    """One-hue sequential green ramp, fixed 0–100, same for all growers."""
-    if fis < 20:    return "rgba(220,235,221,0.92)"
-    elif fis < 40:  return "rgba(165,201,168,0.92)"
-    elif fis < 60:  return "rgba(111,168,117,0.92)"
-    elif fis < 80:  return "rgba(63,131,72,0.92)"
-    else:           return "rgba(30,91,42,0.92)"
+def _fis_color(fis: int, alpha: float = 0.92) -> str:
+    """One-hue sequential amber ramp. Cream start is slightly deepened for visibility on white cards."""
+    if fis < 20:    return f"rgba(240,224,184,{alpha})"   # #F0E0B8
+    elif fis < 40:  return f"rgba(229,207,151,{alpha})"   # #E5CF97
+    elif fis < 60:  return f"rgba(212,176,107,{alpha})"   # #D4B06B
+    elif fis < 80:  return f"rgba(199,154,59,{alpha})"    # #C79A3B
+    else:           return f"rgba(138,90,24,{alpha})"     # #8A5A18
 
 
 def _fis_color_solid(fis: int) -> str:
-    if fis < 20:    return "#DCEBDD"
-    elif fis < 40:  return "#A5C9A8"
-    elif fis < 60:  return "#6FA875"
-    elif fis < 80:  return "#3F8348"
-    else:           return "#1E5B2A"
+    if fis < 20:    return "#F0E0B8"
+    elif fis < 40:  return "#E5CF97"
+    elif fis < 60:  return "#D4B06B"
+    elif fis < 80:  return "#C79A3B"
+    else:           return "#8A5A18"
 
 
 def _fis_colorscale() -> list[list[Any]]:
-    return [[0.0, "#DCEBDD"], [0.2, "#A5C9A8"], [0.4, "#6FA875"], [0.6, "#3F8348"], [0.8, "#1E5B2A"], [1.0, "#1E5B2A"]]
+    return [[0.0, "#F0E0B8"], [0.2, "#E5CF97"], [0.4, "#D4B06B"], [0.6, "#C79A3B"], [0.8, "#8A5A18"], [1.0, "#8A5A18"]]
 
 
 def _at_risk_threshold(df: pd.DataFrame) -> int:
@@ -438,7 +438,7 @@ def _build_online_map(df: pd.DataFrame, gdf: gpd.GeoDataFrame) -> dict[str, Any]
                 "lon": lons,
                 "mode": "lines",
                 "fill": "toself",
-                "fillcolor": _fis_color(fis),
+                "fillcolor": _fis_color(fis, alpha=0.65),
                 "line": {"width": 2, "color": "#1E3D2B"},
                 "name": label,
                 "text": f"{label}<br>FIS: {fis}<br>NDVI: {ndvi}<br>Acres: {acres}<br>Crop: {crop}",
@@ -763,8 +763,10 @@ def _build_scatter(df: pd.DataFrame) -> dict[str, Any]:
                     "sizemin": 6,
                     "color": df["FIS"].tolist(),
                     "colorscale": _fis_colorscale(),
+                    "cmin": 0,
+                    "cmax": 100,
                     "showscale": True,
-                    "colorbar": {"title": "FIS", "x": 1.02, "thickness": 12},
+                    "colorbar": {"title": "FIS", "x": 1.02, "thickness": 12, "tickvals": [0, 20, 40, 60, 80, 100]},
                 },
                 "text": df["field_label"].tolist(),
                 "hovertemplate": "%{text}<br>NDVI: %{y:.3f}<br>OM: %{x:.2f}%<extra></extra>",
@@ -1069,16 +1071,16 @@ tr.at-risk td:first-child {{ border-left:3px solid var(--terracotta); }}
 
 {_sec("OVERVIEW", "Dashboard Summary", _n(narrative_intro))}
 
-{_sec("RANKING", "Field Intelligence Score Ranking", _chart("bar-chart", "Fields ranked low-to-high. Bottom-three carry an ⚠ at-risk badge. Bars use a one-hue green sequential scale (light = lower, dark = higher). Axis starts at 35 to show spread."))}
+{_sec("RANKING", "Field Intelligence Score Ranking", _chart("bar-chart", "Fields ranked low-to-high. Bottom-three carry an ⚠ at-risk badge. Bars use a one-hue amber sequential scale (light = lower, dark = higher). Axis starts at 35 to show spread."))}
 
 <div class="chart-grid">
 {_sec("SOIL", "Soil Properties", _chart("soil-chart", "pH reference line at 6.5 (optimum for corn/soy). OM median line shows grower average. Same field order as FIS ranking."))}
-{_sec("RELATIONSHIP", "NDVI vs Soil Organic Matter", _chart("scatter-chart", "Bubble size = acreage. Color = FIS via one-hue green ramp. Soil varies field-to-field while weather is county-scale, so soil is the actionable lever."))}
+{_sec("RELATIONSHIP", "NDVI vs Soil Organic Matter", _chart("scatter-chart", "Bubble size = acreage. Color = FIS via one-hue amber ramp. Soil varies field-to-field while weather is county-scale, so soil is the actionable lever."))}
 </div>
 
 {_sec("FARM MAP", "Geospatial Overview", '<div id="online-map-wrap" style="display:none;">' + _chart("online-map", "Imagery © Esri — World Imagery. Use the toggle above the map to switch between Satellite and OpenStreetMap views.") + '</div>' + '<div id="offline-map-wrap">' + _chart("offline-map") + '<div class="offline-note">Offline mode — basemap unavailable; showing field geometry only.</div></div>' + _n("The satellite view provides rich visual context for field boundaries, infrastructure, and surrounding land cover. When offline, the fallback shows the same boundary polygons without the basemap."))}
 
-{_sec("GALLERY", "Field Gallery", '<div class="map-grid">' + field_map_divs + '</div>' + '<div class="caption">Each panel shows one field zoomed to its own extent. Fields colored by FIS via one-hue green ramp. CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass.</div>' + _n("The gallery makes it easy to compare individual field shapes, sizes, and scores side-by-side."))}
+{_sec("GALLERY", "Field Gallery", '<div class="map-grid">' + field_map_divs + '</div>' + '<div class="caption">Each panel shows one field zoomed to its own extent. Fields colored by FIS via one-hue amber ramp. CRS: WGS 84 (EPSG:4326). Boundaries clipped from OpenStreetMap/Overpass.</div>' + _n("The gallery makes it easy to compare individual field shapes, sizes, and scores side-by-side."))}
 
 {_sec("WEATHER", "Weather & Climate", _chart("weather-chart", narrative_weather))}
 

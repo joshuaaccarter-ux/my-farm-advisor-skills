@@ -39,10 +39,10 @@ The dashboard is a single-page **offline** HTML file. Plotly.js is embedded full
 - **Section rhythm:** 24 px card padding, 20 px gaps.
 
 ### Color System
-FIS is a magnitude, so it uses a **one-hue sequential green ramp** (light → dark) that is fixed 0–100 for every chart and all three growers:
-- `#DCEBDD` → `#A5C9A8` → `#6FA875` → `#3F8348` → `#1E5B2A`
+FIS is a magnitude, so it uses a **one-hue sequential amber ramp** (light → dark) that is fixed 0–100 for every chart and all three growers:
+- `#F0E0B8` → `#E5CF97` → `#D4B06B` → `#C79A3B` → `#8A5A18`
 
-The old red→green rainbow was removed because it is colorblind-hostile and reads as noise.
+The cream start is slightly deepened (`#F0E0B8` rather than `#F5E9C9`) so lowest-FIS fills remain visible on white cards. The old red→green rainbow was removed because it is colorblind-hostile and reads as noise.
 
 "At risk" (bottom-3 FIS fields) is treated as a **status**, not a color scale: a small terracotta `#C05B3F` accent (left border on rows/bars, ⚠ badge annotation) marks them; color alone is never used for risk.
 
@@ -50,10 +50,10 @@ The old red→green rainbow was removed because it is colorblind-hostile and rea
 
 ### Layout Sections
 - **KPI Row:** stat tiles with label as small uppercase kicker above the number. Avg FIS is the hero tile (deep green background, off-white text, one-line delta note showing the range).
-- **Ranking Bar:** horizontal bars in the green ramp, FIS value as the only bar label, ⚠ at-risk badge on bottom-3. Axis starts at 35 to emphasize spread.
+- **Ranking Bar:** horizontal bars in the amber ramp, FIS value as the only bar label, ⚠ at-risk badge on bottom-3. Axis starts at 35 to emphasize spread.
 - **Soil Chart:** two side-by-side panels — pH with a dashed reference line at 6.5 labeled "optimum"; OM% with the grower median line. Same field order as the FIS ranking.
-- **Scatter:** NDVI vs OM, bubble size = acreage, color = FIS via the same green ramp.
-- **Farm Map (progressive enhancement):** The primary geospatial view uses Plotly's MapLibre-based `scattermap` trace with Esri World Imagery satellite tiles (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`) when internet is available. Field boundary polygons are overlaid with the same FIS green ramp at ~65 % opacity. A toggle (Satellite / OpenStreetMap) is provided via Plotly updatemenus. Attribution: "Imagery © Esri — World Imagery". When offline, a clean fallback shows the same boundary polygons on plain cartesian axes with a muted note. Both figures are embedded in the HTML; connectivity is tested on page load by fetching a known tile with a 2.5 s timeout wrapped in try/catch.
+- **Scatter:** NDVI vs OM, bubble size = acreage, color = FIS via the same amber ramp.
+- **Farm Map (progressive enhancement):** The primary geospatial view uses Plotly's MapLibre-based `scattermap` trace with Esri World Imagery satellite tiles (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`) when internet is available. Field boundary polygons are overlaid with the same FIS amber ramp at ~65 % opacity. A toggle (Satellite / OpenStreetMap) is provided via Plotly updatemenus. Attribution: "Imagery © Esri — World Imagery". When offline, a clean fallback shows the same boundary polygons on plain cartesian axes with a muted note. Both figures are embedded in the HTML; connectivity is tested on page load by fetching a known tile with a 2.5 s timeout wrapped in try/catch.
 - **Field Gallery:** A **small-multiples grid** (2 rows × 5 cols) that is always visible regardless of connectivity. Each mini-panel shows one field zoomed to its own extent, filled by the FIS ramp, with title "Field NN — FIS XX" and caption showing acres, dominant crop, and NDVI. CRS: WGS 84 (EPSG:4326).
 - **Weather/Climate:** three stacked panels sharing the x-axis — (a) TMAX/TMIN lines, (b) cumulative GDD, (c) daily precip bars. No dual axis. Year toggle (2024/2025) top-right, legend horizontal under the title.
 - **Captions:** one styled muted caption directly under each figure. Narrative callout boxes (insight boxes) are kept only where they add interpretation the caption does not; they use a gold left border and cream `#FBF8F1` background.
@@ -100,8 +100,9 @@ Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30
 ## 6. Changelog
 
 - **Bug fix (Jul 2026):** The "Season Rainfall" KPI previously summed precipitation across all fields (168.2 in) because county-scale weather is identical per field. It now correctly shows the grower-average season precipitation (~16.8 in). Other KPIs were audited: Total Acreage correctly uses sum; Avg FIS, Avg NDVI, and Total Fields were already correct.
-- **Design overhaul (Jul 2026):** Complete visual identity refresh — warm off-white page plane, deep-green header band with gold rule, one-hue sequential green FIS ramp replacing the red→green rainbow, terracotta at-risk badges for bottom-3 fields, stat-tile KPI row with hero Avg FIS tile, small-multiples map grid, three-panel weather stack (no dual axis), split soil chart with reference lines, deduplicated captions, and responsive breakpoints.
+- **Design overhaul (Jul 2026):** Complete visual identity refresh — warm off-white page plane, deep-green header band with gold rule, one-hue sequential amber FIS ramp replacing the red→green rainbow, terracotta at-risk badges for bottom-3 fields, stat-tile KPI row with hero Avg FIS tile, small-multiples map grid, three-panel weather stack (no dual axis), split soil chart with reference lines, deduplicated captions, and responsive breakpoints.
 - **Geospatial progressive enhancement (Jul 2026):** Offline-first guarantee preserved — the dashboard still renders with zero errors when Wi-Fi is off. When online, the Farm Map upgrades to a satellite view via Plotly `scattermap` (MapLibre) with Esri World Imagery tiles, auto-fit bounds, and a Satellite/OpenStreetMap layer toggle. Both the online map figure and the offline fallback are embedded in the HTML; a runtime tile-reachability test with 2.5 s timeout decides which to display. The Field Gallery (small-multiples per-field grid) is always visible. This addresses the "multiple map layers / advanced geospatial controls" stretch goal.
+- **Color consistency (Jul 2026):** FIS is now encoded with a single one-hue amber sequential ramp everywhere — ranking bars, scatter color, field gallery fills, farm map fills (online and offline), and breakdown table accents. The green ramp is retired entirely for FIS encoding. The cream start (`#F0E0B8`) is slightly deepened for legibility on white cards; all fills carry dark outlines. At-risk terracotta (`#C05B3F`) accent remains distinguishable from the gold midpoint (`#C79A3B`) through hue separation and the mandatory ⚠ icon + label.
 
 ## 7. AI Usage
 
