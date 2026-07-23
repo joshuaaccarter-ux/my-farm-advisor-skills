@@ -55,7 +55,7 @@ The cream start is slightly deepened (`#F0E0B8` rather than `#F5E9C9`) so lowest
 - **Scatter:** NDVI vs OM, bubble size = acreage, color = FIS via the same amber ramp.
 - **Farm Map (progressive enhancement):** The primary geospatial view uses Plotly's MapLibre-based `scattermap` trace with Esri World Imagery satellite tiles (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`) when internet is available. Field boundary polygons are overlaid with the same FIS amber ramp at ~65 % opacity. A toggle (Satellite / OpenStreetMap) is provided via Plotly updatemenus. Attribution: "Imagery © Esri — World Imagery". When offline, a clean fallback shows the same boundary polygons on plain cartesian axes with a muted note. Both figures are embedded in the HTML; connectivity is tested on page load by fetching a known tile with a 2.5 s timeout wrapped in try/catch.
 - **Field Gallery:** A **small-multiples grid** (2 rows × 5 cols) that is always visible regardless of connectivity. Each mini-panel shows one field zoomed to its own extent, filled by the FIS ramp, with title "Field NN — FIS XX" and caption showing acres, dominant crop, and NDVI. CRS: WGS 84 (EPSG:4326).
-- **Weather/Climate:** three stacked panels sharing the x-axis — (a) TMAX/TMIN lines, (b) cumulative GDD, (c) daily precip bars. No dual axis. Year toggle (2024/2025) top-right, legend horizontal under the title.
+- **Weather/Climate:** three stacked panels sharing the x-axis — (a) TMAX/TMIN lines with direct right-end labels in their own colors, (b) cumulative GDD, (c) daily precip bars. No dual axis, no global legend. Year toggle (2024/2025) anchored above the figure in paper coordinates, sharing a row with the title — never overlapping any panel or trace. Title and toggle both live in the reserved top margin (90 px). Vertical spacing (0.12) ensures each panel title clears the axis ticks of the panel above.
 - **Captions:** one styled muted caption directly under each figure. Narrative callout boxes (insight boxes) are kept only where they add interpretation the caption does not; they use a gold left border and cream `#FBF8F1` background.
 - **Methodology & Narrative:** formula, weights, per-field component table (at-risk rows highlighted), and written interpretation of actual computed patterns.
 
@@ -110,6 +110,12 @@ Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30
   - Layer toggle: buttons restyled with border, background, and proper spacing so they don't overlap each other or the title.
   - Weather toggle: similarly restyled with border and background, positioned to avoid collision with the title.
   - Collision sweep verified at ~1400px and ~800px widths: no text overlapping chart elements.
+- **Weather figure structural fix (Jul 2026):**
+  - Removed global horizontal legend (was overprinting the "Temperature" subplot title). TMAX and TMIN are now direct-labeled at their right ends in their own colors.
+  - Year toggle moved fully outside the plot area — anchored at paper y=1.10, top-right, on the same row as the figure title annotation. Never overlaps any panel, title, or trace.
+  - Top margin increased to 90 px to reserve space for title + toggle row. Vertical spacing increased to 0.12 so each panel title clears the axis ticks above.
+  - Added `automargin=True` and `ticklabelstandoff=4` on axes to eliminate residual corner overlaps.
+  - Headless-browser screenshot verification at 1400px and 800px (both years toggled): zero text-on-text or text-on-trace overlap confirmed before committing.
 
 ## 7. AI Usage
 

@@ -644,7 +644,7 @@ def _process_weather_year(wdf: pd.DataFrame, year: int) -> dict[str, Any]:
 
 
 def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, Any]) -> dict[str, Any]:
-    """Three stacked panels: temp, GDD, precip. No dual axis."""
+    """Three stacked panels: temp, GDD, precip. No dual axis. No global legend."""
     try:
         from plotly.subplots import make_subplots
         import plotly.graph_objects as go
@@ -654,7 +654,7 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
 
     fig = make_subplots(
         rows=3, cols=1, shared_xaxes=True,
-        vertical_spacing=0.08,
+        vertical_spacing=0.12,
         row_heights=[0.4, 0.3, 0.3],
         subplot_titles=("Temperature", "Cumulative GDD", "Daily Precipitation"),
     )
@@ -666,18 +666,65 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
         dates = data["dates"]
         visible = year_label == "2025"
         fig.add_trace(go.Scatter(x=dates, y=data["tmax"], name=f"TMAX ({year_label})", mode="lines",
-            line={"color": TMAX_COLOR, "width": 2}, visible=visible), row=1, col=1)
+            line={"color": TMAX_COLOR, "width": 2}, visible=visible, showlegend=False), row=1, col=1)
         fig.add_trace(go.Scatter(x=dates, y=data["tmin"], name=f"TMIN ({year_label})", mode="lines",
-            line={"color": TMIN_COLOR, "width": 2}, visible=visible), row=1, col=1)
+            line={"color": TMIN_COLOR, "width": 2}, visible=visible, showlegend=False), row=1, col=1)
         fig.add_trace(go.Scatter(x=dates, y=data["cum_gdd"], name=f"Cum GDD ({year_label})", mode="lines",
-            line={"color": GDD_COLOR, "width": 2}, visible=visible), row=2, col=1)
-        fig.add_trace(go.Bar(x=dates, y=data["precip"], name=f"Precip ({year_label})", marker_color=PRECIP_COLOR, visible=visible), row=3, col=1)
+            line={"color": GDD_COLOR, "width": 2}, visible=visible, showlegend=False), row=2, col=1)
+        fig.add_trace(go.Bar(x=dates, y=data["precip"], name=f"Precip ({year_label})", marker_color=PRECIP_COLOR, visible=visible, showlegend=False), row=3, col=1)
+
+    # Direct-label TMAX / TMIN at the right end of panel 1 (2025 data)
+    annotations: list[dict[str, Any]] = []
+    if weather_2025:
+        last_date = weather_2025["dates"][-1]
+        last_tmax = weather_2025["tmax"][-1]
+        last_tmin = weather_2025["tmin"][-1]
+        # TMAX label
+        annotations.append({
+            "x": last_date,
+            "y": last_tmax,
+            "xref": "x",
+            "yref": "y",
+            "text": "TMAX",
+            "showarrow": False,
+            "font": {"size": 11, "color": TMAX_COLOR, "family": "system-ui, sans-serif"},
+            "xanchor": "left",
+            "yanchor": "bottom",
+            "xshift": 8,
+        })
+        # TMIN label
+        annotations.append({
+            "x": last_date,
+            "y": last_tmin,
+            "xref": "x",
+            "yref": "y",
+            "text": "TMIN",
+            "showarrow": False,
+            "font": {"size": 11, "color": TMIN_COLOR, "family": "system-ui, sans-serif"},
+            "xanchor": "left",
+            "yanchor": "top",
+            "xshift": 8,
+        })
+
+    # Move title to a top annotation so it shares a row with the year toggle
+    title_text = f"Growing Season Weather & GDD (base {GDD_BASE_C}°C / {GDD_BASE_F}°F)"
+    annotations.insert(0, {
+        "x": 0,
+        "y": 1.10,
+        "xref": "paper",
+        "yref": "paper",
+        "text": f"<b>{title_text}</b>",
+        "showarrow": False,
+        "font": {"size": 14, "color": THEME["title_color"], "family": THEME["font_family"]},
+        "xanchor": "left",
+        "yanchor": "top",
+    })
 
     fig.update_layout(
-        title={"text": f"Growing Season Weather & GDD (base {GDD_BASE_C}°C / {GDD_BASE_F}°F)"},
-        legend={"orientation": "h", "y": 1.12, "x": 0.5, "xanchor": "center", "bgcolor": "rgba(255,255,255,0.8)"},
-        margin={"t": 100, "b": 40},
+        margin={"t": 90, "b": 55},
         hovermode="x unified",
+        showlegend=False,
+        annotations=annotations,
     )
 
     if weather_2024 and weather_2025:
@@ -695,7 +742,7 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
                 "showactive": True,
                 "x": 1.0,
                 "xanchor": "right",
-                "y": 1.0,
+                "y": 1.10,
                 "yanchor": "top",
                 "font": {"size": 11, "family": "system-ui, sans-serif"},
                 "bgcolor": "rgba(255,255,255,0.92)",
@@ -705,12 +752,14 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
         )
 
     # Axis styling
-    fig.update_xaxes(showgrid=False, linecolor=THEME["grid_color"])
-    fig.update_yaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"])
+    fig.update_xaxes(showgrid=False, linecolor=THEME["grid_color"], automargin=True)
+    fig.update_yaxes(gridcolor=THEME["grid_color"], linecolor=THEME["grid_color"], automargin=True)
     fig.update_yaxes(title_text="°C", row=1, col=1)
     fig.update_yaxes(title_text="GDD", row=2, col=1)
     fig.update_yaxes(title_text="inches", row=3, col=1)
     fig.update_xaxes(title_text="Date", row=3, col=1)
+    # Push bottom x-axis labels slightly down to avoid corner overlap with y-axis "0"
+    fig.update_xaxes(ticklabelstandoff=4, row=3, col=1)
 
     fig_dict = fig.to_dict()
     return _apply_theme(fig_dict)
