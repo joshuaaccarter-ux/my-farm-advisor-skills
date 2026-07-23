@@ -27,13 +27,14 @@ ${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python scripts/run_dashboard.
 
 ## Dashboard sections
 
-1. KPI row (fields, acreage, NDVI, rainfall, avg FIS)
-2. Field ranking by FIS
-3. Soil pH & organic matter distribution
-4. NDVI vs precipitation scatter
-5. Geospatial map (boundaries colored by FIS)
-6. Weather & climate (precip, temp, cumulative GDD)
-7. Methodology, sustainability notes, and action recommendations
+1. **KPI row** — stat tiles: Total Fields, Total Acreage, Avg NDVI (2025), Season Rainfall (grower-average), Avg FIS (hero tile with range delta)
+2. **Field ranking by FIS** — horizontal amber bars, low-to-high, ⚠ at-risk badges on bottom-3
+3. **Soil properties** — side-by-side horizontal bars for pH (optimum 6.5 reference) and OM% (grower-median reference), same field order as ranking
+4. **NDVI vs Soil Organic Matter** — bubble scatter, size = acreage, color = FIS via amber ramp
+5. **Farm Map** — progressive enhancement: satellite view (Esri World Imagery) when online, offline fallback with field polygons + centroid markers; white casings, amber fills
+6. **Field Gallery** — small-multiples grid (2×5) always visible, each field zoomed to its own extent with FIS color fill
+7. **Weather & Climate** — three stacked panels (TMAX/TMIN with direct labels, cumulative GDD, daily precip bars), year toggle 2024/2025
+8. **Methodology & Narrative** — FIS formula breakdown table, per-field component scores, written interpretation, sustainability notes, and action recommendations
 
 ## Dependencies
 
