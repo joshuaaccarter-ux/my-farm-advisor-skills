@@ -235,7 +235,7 @@ The umbrella entrypoint is [`SKILL.md`](SKILL.md). From there, the skill routes 
 | ---------------- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
 | Admin            | Geospatial administration and interactive map workflows                | [`admin/INDEX.md`](admin/INDEX.md)                       |
 | Data Sources     | Canonical rebuilds, data pipelines, and farm intelligence reporting    | [`data-sources/INDEX.md`](data-sources/INDEX.md)         |
-| EDA              | Exploratory analysis, comparisons, correlations, and time-series views | [`eda/INDEX.md`](eda/INDEX.md)                           |
+| EDA              | Exploratory analysis, comparisons, correlations, time-series views, and grower-level dashboards | [`eda/INDEX.md`](eda/INDEX.md)                           |
 | Field Management | Boundaries, field sampling, and headlands workflows                    | [`field-management/INDEX.md`](field-management/INDEX.md) |
 | Imagery          | Landsat and Sentinel-2 workflows for vegetation and scene analysis     | [`imagery/INDEX.md`](imagery/INDEX.md)                   |
 | Soil             | SSURGO, poster-card outputs, and CDL-based soil/crop context           | [`soil/INDEX.md`](soil/INDEX.md)                         |
@@ -304,6 +304,7 @@ This skill is the main farm-specific intelligence layer. The rest of the reposit
 - Field boundaries: [`field-management/field-boundaries/GUIDE.md`](field-management/field-boundaries/GUIDE.md)
 - SSURGO workflows: [`soil/ssurgo-soil/GUIDE.md`](soil/ssurgo-soil/GUIDE.md)
 - Sentinel-2 workflows: [`imagery/sentinel2-imagery/GUIDE.md`](imagery/sentinel2-imagery/GUIDE.md)
+- Capstone dashboard: [`eda/dashboard/GUIDE.md`](eda/dashboard/GUIDE.md) — run with `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/.venv/bin/python my-farm-advisor/eda/dashboard/scripts/run_dashboard.py`; outputs land under `${DATA_PIPELINE_DATA_ROOT}/data-pipeline/growers/<grower>/dashboard/` (HTML + CSV). Requires the runtime venv (`pandas`, `geopandas`, `plotly`, `rasterio`, `shapely`).
 - Weather workflows: [`weather/nasa-power-weather/GUIDE.md`](weather/nasa-power-weather/GUIDE.md)
 
 ## Data and Runtime Notes
