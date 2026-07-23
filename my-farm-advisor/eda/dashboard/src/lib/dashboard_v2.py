@@ -644,7 +644,8 @@ def _process_weather_year(wdf: pd.DataFrame, year: int) -> dict[str, Any]:
 
 
 def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, Any]) -> dict[str, Any]:
-    """Three stacked panels: temp, GDD, precip. No dual axis. No global legend."""
+    """Three stacked panels: temp, GDD, precip. No dual axis. No global legend.
+    Year toggle uses method=update to switch visibility, x-axis range, and annotations."""
     try:
         from plotly.subplots import make_subplots
         import plotly.graph_objects as go
@@ -673,73 +674,106 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
             line={"color": GDD_COLOR, "width": 2}, visible=visible, showlegend=False), row=2, col=1)
         fig.add_trace(go.Bar(x=dates, y=data["precip"], name=f"Precip ({year_label})", marker_color=PRECIP_COLOR, visible=visible, showlegend=False), row=3, col=1)
 
-    # Direct-label TMAX / TMIN at the right end of panel 1 (2025 data)
-    annotations: list[dict[str, Any]] = []
-    if weather_2025:
-        last_date = weather_2025["dates"][-1]
-        last_tmax = weather_2025["tmax"][-1]
-        last_tmin = weather_2025["tmin"][-1]
-        # TMAX label
-        annotations.append({
-            "x": last_date,
-            "y": last_tmax,
-            "xref": "x",
-            "yref": "y",
-            "text": "TMAX",
+    # Helper to build annotations for a given year
+    def _build_annotations(year_data: dict[str, Any] | None, year_label: str) -> list[dict[str, Any]]:
+        anns: list[dict[str, Any]] = []
+        # Title annotation (paper coords, always present)
+        title_text = f"Growing Season Weather & GDD (base {GDD_BASE_C}°C / {GDD_BASE_F}°F)"
+        anns.append({
+            "x": 0,
+            "y": 1.10,
+            "xref": "paper",
+            "yref": "paper",
+            "text": f"<b>{title_text}</b>",
             "showarrow": False,
-            "font": {"size": 11, "color": TMAX_COLOR, "family": "system-ui, sans-serif"},
-            "xanchor": "left",
-            "yanchor": "bottom",
-            "xshift": 8,
-        })
-        # TMIN label
-        annotations.append({
-            "x": last_date,
-            "y": last_tmin,
-            "xref": "x",
-            "yref": "y",
-            "text": "TMIN",
-            "showarrow": False,
-            "font": {"size": 11, "color": TMIN_COLOR, "family": "system-ui, sans-serif"},
+            "font": {"size": 14, "color": THEME["title_color"], "family": THEME["font_family"]},
             "xanchor": "left",
             "yanchor": "top",
-            "xshift": 8,
         })
+        if year_data and year_data.get("dates"):
+            last_date = year_data["dates"][-1]
+            last_tmax = year_data["tmax"][-1]
+            last_tmin = year_data["tmin"][-1]
+            anns.append({
+                "x": last_date,
+                "y": last_tmax,
+                "xref": "x",
+                "yref": "y",
+                "text": "TMAX",
+                "showarrow": False,
+                "font": {"size": 11, "color": TMAX_COLOR, "family": "system-ui, sans-serif"},
+                "xanchor": "left",
+                "yanchor": "bottom",
+                "xshift": 8,
+            })
+            anns.append({
+                "x": last_date,
+                "y": last_tmin,
+                "xref": "x",
+                "yref": "y",
+                "text": "TMIN",
+                "showarrow": False,
+                "font": {"size": 11, "color": TMIN_COLOR, "family": "system-ui, sans-serif"},
+                "xanchor": "left",
+                "yanchor": "top",
+                "xshift": 8,
+            })
+        return anns
 
-    # Move title to a top annotation so it shares a row with the year toggle
-    title_text = f"Growing Season Weather & GDD (base {GDD_BASE_C}°C / {GDD_BASE_F}°F)"
-    annotations.insert(0, {
-        "x": 0,
-        "y": 1.10,
-        "xref": "paper",
-        "yref": "paper",
-        "text": f"<b>{title_text}</b>",
-        "showarrow": False,
-        "font": {"size": 14, "color": THEME["title_color"], "family": THEME["font_family"]},
-        "xanchor": "left",
-        "yanchor": "top",
-    })
+    # Build annotations for both years
+    annotations_2025 = _build_annotations(weather_2025, "2025")
+    annotations_2024 = _build_annotations(weather_2024, "2024")
 
+    # Default layout (2025 visible)
     fig.update_layout(
         margin={"t": 90, "b": 55},
         hovermode="x unified",
         showlegend=False,
-        annotations=annotations,
+        annotations=annotations_2025,
     )
 
     if weather_2024 and weather_2025:
-        visible_2025 = [True, True, True, True, False, False, False, False]
-        visible_2024 = [False, False, False, False, True, True, True, True]
+        # Trace order: [TMAX_2025, TMIN_2025, GDD_2025, Precip_2025, TMAX_2024, TMIN_2024, GDD_2024, Precip_2024]
+        n_traces = len(fig.data)
+        visible_2025 = [i < 4 for i in range(n_traces)]
+        visible_2024 = [i >= 4 for i in range(n_traces)]
+
+        # Date range for each year
+        range_2025 = ["2025-05-01", "2025-09-30"]
+        range_2024 = ["2024-05-01", "2024-09-30"]
+
+        # With shared x-axes in make_subplots, the bottom axis (xaxis3) is the master.
+        # We update xaxis3.range (nested dict) to control all three panels.
         fig.update_layout(
             updatemenus=[{
                 "type": "buttons",
                 "direction": "left",
                 "buttons": [
-                    {"label": "2025", "method": "restyle", "args": [{"visible": visible_2025}]},
-                    {"label": "2024", "method": "restyle", "args": [{"visible": visible_2024}]},
+                    {
+                        "label": "2025",
+                        "method": "update",
+                        "args": [
+                            {"visible": visible_2025},
+                            {
+                                "annotations": annotations_2025,
+                                "xaxis3": {"range": range_2025},
+                            },
+                        ],
+                    },
+                    {
+                        "label": "2024",
+                        "method": "update",
+                        "args": [
+                            {"visible": visible_2024},
+                            {
+                                "annotations": annotations_2024,
+                                "xaxis3": {"range": range_2024},
+                            },
+                        ],
+                    },
                 ],
                 "pad": {"r": 12, "t": 8},
-                "showactive": True,
+                "showactive": False,
                 "x": 1.0,
                 "xanchor": "right",
                 "y": 1.10,
@@ -758,7 +792,6 @@ def _build_weather_figure(weather_2024: dict[str, Any], weather_2025: dict[str, 
     fig.update_yaxes(title_text="GDD", row=2, col=1)
     fig.update_yaxes(title_text="inches", row=3, col=1)
     fig.update_xaxes(title_text="Date", row=3, col=1)
-    # Push bottom x-axis labels slightly down to avoid corner overlap with y-axis "0"
     fig.update_xaxes(ticklabelstandoff=4, row=3, col=1)
 
     fig_dict = fig.to_dict()

@@ -116,6 +116,11 @@ Across all 30 fields, heat-day counts vary by grower (Iowa ~6 days, Illinois ~30
   - Top margin increased to 90 px to reserve space for title + toggle row. Vertical spacing increased to 0.12 so each panel title clears the axis ticks above.
   - Added `automargin=True` and `ticklabelstandoff=4` on axes to eliminate residual corner overlaps.
   - Headless-browser screenshot verification at 1400px and 800px (both years toggled): zero text-on-text or text-on-trace overlap confirmed before committing.
+- **Weather toggle functional fix (Jul 2026):**
+  - Root cause: updatemenu used `method="restyle"` which only toggled trace visibility, leaving x-axis range and annotations unchanged. When switching to 2024, the axis still spanned May–Sep 2025 (compressing 2024 data left), and the TMAX/TMIN direct-label annotations stayed pinned at their 2025 positions, appearing orphaned.
+  - Fix: switched to `method="update"` so each button now applies BOTH a full trace-visibility array (enumerate every trace — 2025 traces on, 2024 off; vice-versa) AND a layout update that sets the shared x-axis range to the selected year's season (`xaxis3.range`: May 1 – Sep 30) and replaces the annotations list with that year's TMAX/TMIN labels at that year's line ends.
+  - Removed stray "X" glyph (was from `showactive: True` default styling on inactive updatemenu buttons).
+  - Verified with headless-browser screenshots: correct axis span for each year, only one year's data drawn, labels attached to line ends, no orphaned annotations, toggle works bidirectionally (2025→2024→2025).
 
 ## 7. AI Usage
 
